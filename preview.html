@@ -1,0 +1,778 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#03111c"><link rel="icon" href="data:,"><title>Code Blue (preview, no AI running)</title>
+<style>
+*{box-sizing:border-box}html{scroll-padding-bottom:88px}html,body{margin:0;background:#03111c;color:#e6f7f8;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}[hidden]{display:none!important}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}button:focus-visible,#stage:focus-visible{outline:3px solid #fff;outline-offset:-3px}
+#app{max-width:480px;min-height:100vh;min-height:100dvh;margin:0 auto;display:flex;flex-direction:column;padding-bottom:84px}
+#top{display:flex;align-items:center;gap:10px;padding:4px 12px;min-height:44px;font-size:14px;color:#a9c9cf}#top b{color:#fff;font-size:17px}#help{margin-left:auto;background:none;border:1px solid #28505e;border-radius:999px;padding:4px 12px;font-size:13px;min-height:32px;color:inherit}#snd{background:none;border:1px solid #28505e;border-radius:999px;padding:4px 12px;font-size:13px;min-height:32px}
+#stagebox{position:relative;flex:1 1 300px;min-height:280px;max-height:480px;overflow:hidden}#stage{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+/* the stamp lives in the band at the very top of the stage, above the nerve label (pulled down in stage.js LABELS):
+   at 390x844 it is ~31px tall from y=0 and the nerve pill starts ~42px down, so even mid-slam (scale ~1.45) it stays clear */
+#stamp{position:absolute;left:0;right:0;top:0;margin:0;text-align:center;font-size:clamp(24px,7.5vw,34px);font-weight:900;line-height:1.05;opacity:0;pointer-events:none;text-shadow:0 2px 18px #000,0 0 3px #000;padding:0 12px}
+#stamp.on{opacity:1;animation:slam .3s cubic-bezier(.2,1.6,.4,1)}#stamp.good{color:#ffb0a4}#stamp.bad{color:#8dffd6}@keyframes slam{0%{transform:scale(1.9);opacity:0}100%{transform:none;opacity:1}}
+#meters{display:grid;grid-template-columns:1fr auto;align-items:center;gap:3px 12px;padding:5px 12px 2px;font-size:13px;color:#a9c9cf}.mlab{color:#e6f7f8;font-weight:700;white-space:nowrap}#killwrap{grid-area:1/1;display:flex;align-items:center;gap:8px}#kills{display:flex;gap:5px;list-style:none;margin:0;padding:0}#kills li{width:20px;height:20px;border-radius:50%;border:2px solid #7b3b45;position:relative}#kills .hit{background:#ff6b78;border-color:#ff6b78}#kills .hit::before,#kills .hit::after{content:"";position:absolute;left:3px;top:7px;width:10px;height:2px;background:#2a060c;transform:rotate(45deg)}#kills .hit::after{transform:rotate(-45deg)}
+#belly{grid-area:2/1/2/3;display:flex;align-items:center;gap:8px}#gut{flex:1;height:14px;border-radius:7px;background:#0e2b39;overflow:hidden;display:flex}#full{background:#f0a35c;height:100%;transition:width .5s}#plan{background:repeating-linear-gradient(45deg,#f0a35c 0 4px,#8b5a2d 4px 8px);height:100%}#fullpct{white-space:nowrap;color:#ffc9a0}
+#op{grid-area:1/2;color:#ffc9a0;white-space:nowrap}#op.off{color:#7d9aa2}#bag{display:flex;gap:6px;padding:4px 12px;list-style:none;margin:0}#bag li{flex:1;min-width:0;min-height:44px;border-radius:9px;padding:5px 8px;font-size:13px;line-height:1.2;display:flex;flex-direction:column;justify-content:center}#bag .down{background:repeating-linear-gradient(135deg,#2a1a4d 0 7px,#35215f 7px 14px);border:1px solid #6a4bb0;color:#cdb8f5;text-align:center}#bag .down b{font-size:19px;line-height:1.1}#bag .down span{font-size:11.5px}#bag .up{background:#103a35;border:1px solid #4fbf9c;color:#dcfff3}#bag .up.no{background:#351620;border-color:#a34a58;color:#ffdadf}#bag b{font-weight:700;overflow-wrap:anywhere}
+/* tray and vitals keep their full height all night, so the stage does not jump when surgery starts or ends */
+#tray,#vitals{display:flex;flex-wrap:wrap;align-content:flex-start;gap:4px;padding:3px 12px 0;font-size:12px;color:#a9c9cf}#tray b,#vitals b{color:#e6f7f8;font-weight:700;align-self:center}#tray span,#vitals span,#vitals button{border:1px solid #28505e;border-radius:999px;padding:1px 7px;background:#0a2230;line-height:1.35}#vitals button{color:#8fd8ff;font-size:12px}#tray .spent{opacity:.45;text-decoration:line-through}#tray .extra,#vitals .cuts{flex:1 1 100%;border-radius:9px}#vitals .wait{border-style:dashed;color:#7d9aa2}#vitals .bad{border-color:#a34a58;color:#ffd5da;background:#351620}
+#card{padding:5px 14px 8px;min-height:96px}#chip{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:2px 10px;margin-bottom:4px;background:#1c3642;color:#bfe3ea}#chip.awake,#log .awake i{background:#0f5a46;color:#c9ffec}#chip.asleep,#log .asleep i{background:#2c3354;color:#cfd8ff}#chip.froze,#log .froze i{background:#5a1a26;color:#ffd5da}#chip.standin,#log .standin i{background:#4a3a14;color:#ffe9b0}
+h1{font-size:22px;line-height:1.2;margin:0;font-weight:800}#say{margin:4px 0 0;color:#cfe6ea}#log{list-style:none;margin:5px 0 0;padding:0;font-size:13px;line-height:1.3}#log li{margin:0 0 5px}#log i{font-style:normal;font-size:11px;font-weight:700;border-radius:999px;padding:1px 7px;margin-right:6px;white-space:nowrap}#log q{color:#fff}
+#acts{padding:8px 14px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:min(480px,100%);z-index:4;background:#03111c;border-top:1px solid #12303d;box-shadow:0 -8px 24px rgba(0,0,0,.45)}.dawn #stagebox{flex:0 0 190px;min-height:190px}#acts button{flex:1;min-height:54px;border-radius:14px;border:0;font-weight:700;font-size:17px;padding:6px 10px;line-height:1.15}#go{background:#ff8c7a;color:#2a060c}#go:disabled{background:#263840;color:#8fa6ad;cursor:default}#acts #alt{flex:0 1 38%;background:#12303d;color:#cfe6ea;border:1px solid #28505e}#acts #alt[aria-pressed=true]{background:#7a2433;color:#fff;border-color:#ff8c7a}
+.title #card{text-align:center;min-height:96px}.title h1{font-size:29px}.title #say{font-size:16.5px}
+#how{padding:0 14px 20px;font-size:14px;color:#a9c9cf}#how a{color:#8fd8ff;text-underline-offset:2px}#how a:visited{color:#c9b8ff}#how summary{cursor:pointer;min-height:36px;padding-top:6px}#how h2{font-size:15px;color:#e6f7f8;margin:12px 0 4px}#how p{margin:6px 0}#how ul{margin:4px 0;padding-left:18px}#forget{background:none;border:1px solid #28505e;border-radius:10px;min-height:44px;padding:4px 14px}#how pre{white-space:pre-wrap;font:13px/1.4 ui-monospace,monospace;background:#0a2230;border-radius:8px;padding:8px;overflow-wrap:anywhere}
+/* short screens: reserve room below the card text so the sticky buttons never cover it:
+   a shorter stage, and no blank placeholder height while vitals are not shown yet */
+@media (max-height:900px){#app:not(.dawn):not(.title) #stagebox{flex:0 0 212px;min-height:212px}.title #stagebox{flex:1 1 220px;min-height:186px}}
+#toolbar{display:flex;align-items:center;gap:10px;padding:3px 12px;min-height:46px}#zoom{display:flex;gap:6px;flex:none}#zoom button{min-width:42px;min-height:40px;border-radius:11px;border:1px solid #28505e;background:#0a2230;color:#e6f7f8;font-size:17px;font-weight:700;padding:2px 8px}#actionlabel{margin:0;flex:1;font-size:13px;font-weight:700;color:#cfe6ea;line-height:1.3}
+#agent{margin:2px 12px 4px;border:1px solid #28505e;border-radius:12px;background:#071c29;padding:6px 10px;font-size:12.5px;color:#a9c9cf;line-height:1.35}#agenthead{color:#e6f7f8}#agentbody{margin:5px 0 0;display:none}.title #agentbody{display:block}#agentlast{color:#cfe6ea}
+#tut{position:fixed;inset:0;background:rgba(2,10,16,.88);display:flex;align-items:center;justify-content:center;padding:16px;z-index:5}
+#tutbox{background:#0a2230;border:1px solid #28505e;border-radius:16px;max-width:420px;width:100%;max-height:92dvh;overflow:auto;padding:18px}
+#tutbox h2{margin:0 0 8px;font-size:20px}#tutbody{color:#cfe6ea;margin:0 0 14px;white-space:pre-line}
+#tutrow{display:flex;gap:8px}#tutrow button{flex:1;min-height:48px;border-radius:12px;border:1px solid #28505e;background:#12303d;color:#e6f7f8;font-weight:700}
+#tutnext{background:#ff8c7a;color:#2a060c;border:0}#tutstep{color:#7d9aa2;font-size:13px;margin:0 0 6px}
+#fps{position:absolute;right:10px;top:8px;background:rgba(2,12,20,.9);border:1px solid #28505e;border-radius:8px;padding:2px 8px;font-size:12px;color:#8dffd6}
+#paused{position:absolute;left:50%;transform:translateX(-50%);bottom:10px;background:rgba(2,12,20,.9);border:1px solid #7fd4ff;border-radius:999px;padding:4px 14px;font-size:13px;color:#eaffff;pointer-events:none}
+@media (prefers-reduced-motion:reduce){#stamp.on{animation:none}#full{transition:none}}
+</style></head><body>
+<main id="app" class="title">
+<header id="top"><b id="night">Code Blue</b><span id="best"></span><button id="help">Help</button><button id="snd" aria-pressed="true" aria-label="Sound is on. Turn sound off" title="Sound is on. Tap to turn it off">Sound: on</button></header>
+<div id="stagebox"><canvas id="stage" tabindex="0" role="application" aria-label="Pip, a glowing sea creature seen from above, nose up. Tap to choose where to bite. Arrow keys move the bite, Enter bites."></canvas><p id="stamp" role="status"></p><p id="paused" hidden>Paused — tap Pip to keep watching</p>
+<p id="fps" hidden></p></div>
+<div id="toolbar"><div id="zoom" aria-label="Zoom Pip"><button id="zout" aria-label="Zoom out">−</button><button id="zin" aria-label="Zoom in">+</button><button id="zreset" aria-label="Reset zoom">Reset</button></div><p id="actionlabel" role="status">Tap Pip to aim</p></div>
+<section id="meters" hidden><div id="killwrap"><span class="mlab">Your kills</span><ol id="kills" aria-label="Your kills"><li></li><li></li><li></li></ol></div><div id="belly"><span class="mlab">Your stomach</span><div id="gut" role="img" aria-label="How full you are"><div id="full"></div><div id="plan"></div></div><span id="fullpct"></span></div><span id="op"></span></section>
+<ul id="bag" hidden aria-label="Repair recipes the surgeon brought tonight"></ul>
+<section id="tray" hidden aria-label="Surgery supplies left tonight"></section>
+<section id="vitals" hidden aria-label="Pip health numbers"></section>
+<section id="card"><span id="chip" hidden></span><h1 id="head">Code Blue</h1><p id="say"></p><ol id="log" aria-live="polite" hidden></ol></section>
+<section id="agent" aria-label="About the AI surgeon agent"><b id="agenthead">Agent: checking…</b> <span id="agentlast"></span><p id="agentbody"></p></section>
+<footer id="acts"><button id="go" hidden></button><button id="alt" hidden></button></footer>
+<details id="how"><summary>What the surgeon knows, its score, what is real</summary><div id="about"></div><h2>What is real here</h2><p>Pip is Orbium, a creature from Bert Chan's Lenia: numbers on a grid that hold each other together. A bite deletes
+some of them. A surgery changes the rest and puts nothing back from a stored copy. Whether Pip lives is worked out by running its rules for 300 steps,
+on your device for the picture and by the same rules for the verdict. Nobody scripted which bites kill. It is a game, not medicine.</p>
+<h2>Pip's insides</h2><p>Pip now has invented organs and veins inside it: a nerve knot, two lungs, a heart, a liver, a gut, one artery and two veins.
+A bite cuts what lies under it, and each cut has its own clock while the surgeon works: fast bleeding, a chest filling with pressure, breathing
+slowing, slow leaks, cooling, and blood that stops clotting when cold or acid. Surgery supplies (clamps, thread, a pack, a needle, a patch, a tube, blood, and new skin to regrow over a hole) last the whole night, so spending them on one injury leaves another open. The surgery supplies are shown, and during surgery the few health numbers that decide life or death stay up (blood left, oxygen, warmth) with the rest one tap away; the pulse can mislead. Mended organs stay scarred for the night, so Pip does not grow back whole: biting a scarred organ again does about a third of the harm. You are the villain hunting Pip; the surgeon tries to undo your damage.</p>
+<p>Mechanics borrowed from real trauma care, with sources: stop catastrophic bleeding before airway and breathing
+(PMC2579588 (full link in README)); cold, acid and failing clotting, and short damage-control surgery
+before repair (PMC8600903 (full link in README)); heart rate has no simple linear link to bleeding
+deaths (PMC9582324 (full link in README)); a tension pneumothorax compresses the heart's return and
+is needled first (PMC10332561 (full link in README)).
+Everything else is invented: the creature, the organ layout, every number, and the gut and nerve-knot mechanics. It is a game, not medicine.</p><p><b>No AI is running in this preview.</b> Dr. Maybe is asleep here: no Sprite, no connector and no model — simple fixed rules made of plain code on this device act instead, and their lines say so. In the live game Dr. Maybe runs on a private Fly Sprite (code-blue) and reaches free models through the Fly Sprites OpenRouter connector, with those same fixed rules as the fallback when it does not answer in time.
+The physics, the rules, the first eight repair recipes and the bites are the real ones. Your bites stay in this browser.</p><p><button id="forget">Forget me</button> <span id="forgot"></span></p></details>
+<div id="tut" hidden role="dialog" aria-modal="true" aria-labelledby="tuttitle"><div id="tutbox">
+<p id="tutstep"></p><h2 id="tuttitle"></h2><p id="tutbody"></p>
+<div id="tutrow"><button id="tutskip">Skip</button><button id="tutback">Back</button><button id="tutnext">Next</button></div>
+</div></div>
+</main>
+<script>
+(()=>{"use strict";
+const ORBIUM=[[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0674,0.0,0.0,0.0,0.0,0.0,0.0,0.2832,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0961,0.0209,0.2553,0.2412,0.0972,0.1191,0.119,0.085,0.0365,0.2115,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0879,0.2797,0.193,0.3122,0.432,0.2224,0.1728,0.1614,0.1612,0.1803,0.154,0.5098,0.0,0.0,0.0,0.0,0.0,0.0,0.0],[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0987,0.3793,0.3874,0.2923,0.4289,0.2463,0.0455,0.0115,0.0107,0.0581,0.1658,0.6848,0.0,0.0,0.0,0.0,0.0,0.0,0.0],[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0091,0.1241,0.184,0.3387,0.3923,0.1394,0.2027,0.1975,0.0,0.0,0.0,0.0,0.0,0.1452,0.6251,0.0,0.0,0.0,0.0,0.0,0.0],[0.0,0.0,0.0,0.0,0.0147,0.0,0.0,0.1095,0.1738,0.1185,0.0949,0.2233,0.1394,0.1381,0.3061,0.2482,0.0,0.0,0.0,0.0,0.0,0.759,0.0,0.0,0.0,0.0,0.0,0.0],[0.0,0.0,0.0,0.0,0.0,0.0292,0.0375,0.1752,0.0869,0.0,0.0,0.2191,0.3401,0.2228,0.4329,0.4534,0.0115,0.0,0.0,0.0,0.0,0.163,0.3558,0.0,0.0,0.0,0.0,0.0],[0.0,0.0,0.0,0.0,0.0,0.4675,0.1257,0.1616,0.0,0.0,0.0,0.2921,0.4653,0.3838,0.4792,0.6445,0.5466,0.0,0.0,0.0,0.0,0.0,0.4861,0.0,0.0,0.0,0.0,0.0],[0.0,0.0,0.0,0.0,0.0,0.2104,0.2036,0.0798,0.0,0.0,0.0,0.1434,0.5764,0.6249,0.5537,0.8056,0.7756,0.1974,0.0,0.0,0.0,0.0,0.3309,0.0251,0.0,0.0,0.0,0.0],[0.0,0.0,0.0,0.0,0.0,0.0,0.7254,0.0362,0.0,0.0,0.0,0.0,0.6716,0.8287,0.691,0.8329,0.9565,0.7259,0.0,0.0,0.0,0.0,0.2312,0.0965,0.0,0.0,0.0,0.0],[0.0,0.0,0.0,0.0,0.0,0.0,0.8098,0.0202,0.0,0.0,0.0,0.0,0.6702,0.941,0.857,0.7947,1.0,1.0,0.3799,0.0,0.0,0.0182,0.209,0.1033,0.0,0.0,0.0,0.0],[0.0,0.0,0.0,0.0,0.0,0.0,0.2083,0.299,0.0,0.0,0.0,0.0,0.4235,1.0,0.9483,0.6315,0.774,1.0,0.7048,0.1814,0.0492,0.1051,0.2231,0.066,0.0,0.0,0.0,0.0],[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.6317,0.0,0.0,0.0,0.0,0.2042,1.0,0.9748,0.6369,0.6446,0.8453,0.7711,0.3829,0.1912,0.1934,0.2199,0.0247,0.0,0.0,0.0,0.0],[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.3615,0.1729,0.0,0.0,0.0,0.0917,0.7141,0.9429,0.7224,0.6523,0.7281,0.6993,0.4621,0.2868,0.2523,0.1613,0.0,0.0,0.0,0.0,0.0],[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.3504,0.0719,0.0,0.0,0.0921,0.4588,0.7703,0.7354,0.6537,0.6329,0.5783,0.4332,0.3123,0.2248,0.0595,0.0,0.0,0.0,0.0,0.0],[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.1297,0.2482,0.1095,0.063,0.1364,0.3199,0.5383,0.6131,0.5737,0.526,0.4489,0.3501,0.2477,0.1171,0.0,0.0,0.0,0.0,0.0,0.0],[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.1317,0.2262,0.2003,0.2188,0.2903,0.3871,0.4411,0.4337,0.3822,0.3199,0.2325,0.1252,0.0117,0.0,0.0,0.0,0.0,0.0,0.0],[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0603,0.1693,0.2255,0.251,0.2845,0.2934,0.2696,0.2332,0.1652,0.0919,0.0133,0.0,0.0,0.0,0.0,0.0,0.0,0.0],[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0499,0.0909,0.1221,0.1266,0.1112,0.0737,0.038,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]];
+const RULES={"cap":0.85,"floor":0.1,"kills":3,"bags":[2,3,3,4],"apart":3.0,"span":4.0,"reach":8,"size":4,"big":5,"big_from":3,"book":10,"near":3.0};
+const BODY={"organs":{"nerve knot":{"at":[6.3,0],"r":[1.6,1.6]},"left lung":{"at":[4.0,3.9],"r":[2.0,1.6]},"right lung":{"at":[4.0,-3.9],"r":[2.0,1.6]},"heart":{"at":[2.6,0.6],"r":[1.2,1.2]},"liver":{"at":[-1.4,-2.6],"r":[2.0,1.7]},"gut":{"at":[-7.0,0],"r":[1.7,3.2]},"artery":{"taper":0.45,"path":[[2.6,0.6],[0,0.4],[-3,0.2],[-6.5,0]]},"left vein":{"path":[[4.5,4.8],[1.5,6.0],[-3,6.2],[-6.5,5.0]]},"right vein":{"path":[[4.5,-4.8],[1.5,-6.0],[-3,-6.2],[-6.5,-5.0]]}},"bleeds":{"artery":0.00563,"heart":0.00405,"liver":0.00383,"left vein":0.00162,"right vein":0.00162,"left lung":0.00054,"right lung":0.00054,"gut":0.00027},"clots":{"left vein":0.006,"right vein":0.006,"liver":0.0015},"acts":{"examine":{"s":8},"clamp":{"s":8,"uses":"clamp","left":{"artery":0.02,"left vein":0.02,"right vein":0.02,"gut":0.3}},"stitch":{"s":28,"uses":"thread","left":{"artery":0,"heart":0.05,"left vein":0,"right vein":0,"gut":0,"liver":0.25}},"pack":{"s":14,"uses":"pack","left":{"liver":0.12,"heart":0.5}},"needle":{"s":5,"uses":"needle","left":{"left lung":0.3,"right lung":0.3}},"patch":{"s":18,"uses":"patch","left":{"left lung":0,"right lung":0}},"tube":{"s":14,"uses":"tube","left":{"nerve knot":0.1}},"blood":{"s":12,"uses":"blood"},"warm":{"s":15},"graft":{"s":30,"uses":"graft"},"close":{"s":10}},"trays":[{"clamp":4,"thread":2,"pack":2,"needle":1,"patch":2,"tube":1,"blood":2,"graft":3},{"clamp":4,"thread":3,"pack":2,"needle":1,"patch":2,"tube":1,"blood":2,"graft":3},{"clamp":4,"thread":3,"pack":2,"needle":2,"patch":2,"tube":1,"blood":2,"graft":3},{"clamp":4,"thread":3,"pack":2,"needle":2,"patch":2,"tube":2,"blood":2,"graft":4}],"extras":2,"mended":0.35,"watch":300,"skin":150,"carry":0.65};
+const START={"when":1798580443,"alone":{"4":"00000101000000001110000000010111100000000001110000000000001100000000000000110000000000000111000000000000001100000000000000100000000000001110000000000000100000000000010000000000011000000000110000001","5":"00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010000000000000001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"},"pages":[{"id":1,"title":"Middle patch","s":[0.004,1.241,1.119,12.0,5.39,0.492],"at":[0,0],"cover":{"4":"11011110001110010001011110010000010111010000000101011100000010000011000000000010011000000100000011000001011000101110000001010001111100001000000010001001001000100000100110001101010010110001011111110","5":"11111110101111010001010111100000100100011000000000001100000000010011000000000011000000000010001111000000101010111100000000100001000000000100000000000100010000100000000000010000010001000110100010011"}},{"id":2,"title":"Middle graft","s":[0.782,0.901,-0.127,1.492,3.564,0.474],"at":[0,0],"cover":{"4":"10001111000011111111110011111111111111111111111111111111111111111100111111111111100001111111111110001111111111110000011111110111100011111001111100010111011111101000001111100000001111000000010000000","5":"00001111000001111111000111111111111101111111111111001011111111110000011111111110000000111111111100000111111111110000001111111110000001111001110000001011001110000000011111000010001111000000010000000"}},{"id":3,"title":"Middle graft 2","s":[0.907,1.487,0.636,2.559,3.917,0.464],"at":[-2,1],"cover":{"4":"11111111011111111110011111111111001111111111100001100111110100000000011111100000000111100000000000100011001000000000001111001000000001111111110000001000111100000011011111100011111111111111111111111","5":"11111111111111111110111111111111011111001111100111000001110100010000110110100000000111100000000000000001000000000000000100011000000000111111100000000100111100000001111110000001111111000011111111111"}},{"id":4,"title":"Back right patch","s":[0.595,1.457,-0.208,3.035,4.264,0.332],"at":[-3,-4],"cover":{"4":"01111000111111101111111111101111111111110111111111000101111111111000000111111111000000111111111000000001111111100000000111111100000000111111110000000111111100000011111111000001111111111111111111110","5":"11111111111111111111111111111111111110011111111110000001111111110000000011111110000000011111111000000001111111000000000011111100000000011111100000000011111000000001111110000001111111000011111111111"}},{"id":5,"title":"Front left graft","s":[0.675,1.301,0.63,1.746,3.063,0.481],"at":[3,4],"cover":{"4":"11111111111111111101111111111110111100011000011111000111000011111100111100111111000111111111111000000011111111100000001111111100000001111111110000001111111110011101111111101111111111110111111110001","5":"11111111111111111011111000011000111000000000011111110000000011111000101100011110000001100011110000000001001111000000000110111000000000110111100000001111111100000111011111011111111111001111111100111"}},{"id":6,"title":"Front right graft","s":[0.688,1.302,0.043,1.368,3.471,0.487],"at":[4,-1],"cover":{"4":"11111111111111111111111111111111111110111111011111011111100011111111101100111111100001110011111100000011111111100000001111111110000001111111110000011111111111010111111111110001111111110000111110001","5":"11111111111111111111111111111111111111100111011101111111101011111000001110011111000000111011111000000001111111100000000111110100000000111110100000001111011100001111101111101100111111110000111110001"}},{"id":7,"title":"Tail graft","s":[0.891,1.284,0.073,1.684,5.46,0.391],"at":[-7,-1],"cover":{"4":"11111111111111110111111111111111111111100111101111000001111111100000000111111100000000111111111000000011111111100000001111111100000000111111110000001111111110000011111111100011111111111001111111001","5":"11111111111111111111111111111111111110000111111110000000111111100000000111111100000000011111110000000001111111000000000111111100000000011111100000000111111000000001111110000001111111100001111111001"}},{"id":8,"title":"Front left graft 2","s":[0.782,0.901,-0.127,1.492,3.564,0.474],"at":[0,3],"cover":{"4":"10001111000011111111110011111111111111111111111111111111111111111100111111111111100001111111111110001111111111110000011111110111100011111001111100010111011111101000001111100000001111000000010000000","5":"00001111000001111111000111111111111101111111111111001011111111110000011111111110000000111111111100000111111111110000001111111110000001111001110000001011001110000000011111000010001111000000010000000"}}],"orders":{"newcomers":{"pages":[{"id":2,"title":"Middle graft","s":[0.782,0.901,-0.127,1.492,3.564,0.474],"at":[0,0],"by":"starter sheet","when":1798580443},{"id":4,"title":"Back right patch","s":[0.595,1.457,-0.208,3.035,4.264,0.332],"at":[-3,-4],"by":"starter sheet","when":1798580443}],"guess":{"zone":"middle","why":"Most people start in the middle. This line is from the starter sheet, not from a model."}},"habits":{"middle":[{"id":2,"title":"Middle graft","s":[0.782,0.901,-0.127,1.492,3.564,0.474],"at":[0,0],"by":"starter sheet","when":1798580443},{"id":4,"title":"Back right patch","s":[0.595,1.457,-0.208,3.035,4.264,0.332],"at":[-3,-4],"by":"starter sheet","when":1798580443},{"id":1,"title":"Middle patch","s":[0.004,1.241,1.119,12.0,5.39,0.492],"at":[0,0],"by":"starter sheet","when":1798580443},{"id":5,"title":"Front left graft","s":[0.675,1.301,0.63,1.746,3.063,0.481],"at":[3,4],"by":"starter sheet","when":1798580443}],"front":[{"id":5,"title":"Front left graft","s":[0.675,1.301,0.63,1.746,3.063,0.481],"at":[3,4],"by":"starter sheet","when":1798580443},{"id":6,"title":"Front right graft","s":[0.688,1.302,0.043,1.368,3.471,0.487],"at":[4,-1],"by":"starter sheet","when":1798580443},{"id":2,"title":"Middle graft","s":[0.782,0.901,-0.127,1.492,3.564,0.474],"at":[0,0],"by":"starter sheet","when":1798580443},{"id":4,"title":"Back right patch","s":[0.595,1.457,-0.208,3.035,4.264,0.332],"at":[-3,-4],"by":"starter sheet","when":1798580443}],"back":[{"id":4,"title":"Back right patch","s":[0.595,1.457,-0.208,3.035,4.264,0.332],"at":[-3,-4],"by":"starter sheet","when":1798580443},{"id":7,"title":"Tail graft","s":[0.891,1.284,0.073,1.684,5.46,0.391],"at":[-7,-1],"by":"starter sheet","when":1798580443},{"id":3,"title":"Middle graft 2","s":[0.907,1.487,0.636,2.559,3.917,0.464],"at":[-2,1],"by":"starter sheet","when":1798580443},{"id":2,"title":"Middle graft","s":[0.782,0.901,-0.127,1.492,3.564,0.474],"at":[0,0],"by":"starter sheet","when":1798580443}],"sides":[{"id":8,"title":"Front left graft 2","s":[0.782,0.901,-0.127,1.492,3.564,0.474],"at":[0,3],"by":"starter sheet","when":1798580443},{"id":6,"title":"Front right graft","s":[0.688,1.302,0.043,1.368,3.471,0.487],"at":[4,-1],"by":"starter sheet","when":1798580443},{"id":4,"title":"Back right patch","s":[0.595,1.457,-0.208,3.035,4.264,0.332],"at":[-3,-4],"by":"starter sheet","when":1798580443},{"id":2,"title":"Middle graft","s":[0.782,0.901,-0.127,1.492,3.564,0.474],"at":[0,0],"by":"starter sheet","when":1798580443}],"wanderer":[{"id":4,"title":"Back right patch","s":[0.595,1.457,-0.208,3.035,4.264,0.332],"at":[-3,-4],"by":"starter sheet","when":1798580443},{"id":8,"title":"Front left graft 2","s":[0.782,0.901,-0.127,1.492,3.564,0.474],"at":[0,3],"by":"starter sheet","when":1798580443},{"id":6,"title":"Front right graft","s":[0.688,1.302,0.043,1.368,3.471,0.487],"at":[4,-1],"by":"starter sheet","when":1798580443},{"id":1,"title":"Middle patch","s":[0.004,1.241,1.119,12.0,5.39,0.492],"at":[0,0],"by":"starter sheet","when":1798580443}]}}};
+// The creature's rules (engine.py) in the browser, so what you watch is the real run, not a film of it.
+const N=64,NN=N*N,R=13,T=10,MU=.15,SG=.015,STEPS=300;
+const COS=new Float64Array(32),SIN=new Float64Array(32),REV=new Uint8Array(N);
+for(let i=0;i<32;i++){COS[i]=Math.cos(-2*Math.PI*i/N);SIN[i]=Math.sin(-2*Math.PI*i/N)}
+for(let i=0;i<N;i++){let r=0;for(let b=0;b<6;b++)r|=((i>>b)&1)<<(5-b);REV[i]=r}
+function fft1(re,im,off,st,inv){for(let i=0;i<N;i++){const j=REV[i];if(j>i){const a=off+i*st,b=off+j*st;let t=re[a];re[a]=re[b];re[b]=t;t=im[a];im[a]=im[b];im[b]=t}}
+ for(let len=2;len<=N;len<<=1){const h=len>>1,sk=N/len;for(let i=0;i<N;i+=len)for(let k=0;k<h;k++){const a=off+(i+k)*st,b=a+h*st,c=COS[k*sk],s=inv?-SIN[k*sk]:SIN[k*sk],x=re[b]*c-im[b]*s,y=re[b]*s+im[b]*c;re[b]=re[a]-x;im[b]=im[a]-y;re[a]+=x;im[a]+=y}}}
+function fft2(re,im,inv){for(let y=0;y<N;y++)fft1(re,im,y*N,1,inv);for(let x=0;x<N;x++)fft1(re,im,x,N,inv)}
+const KK=new Float64Array(NN);                    // the kernel is even, so its transform is real, and two bodies fit in one transform
+{const k=new Float64Array(NN),z=new Float64Array(NN);let s=0;for(let y=0;y<N;y++)for(let x=0;x<N;x++){const d=Math.hypot(y-32,x-32)/R;const v=d<1&&d>0?Math.exp(4-1/(d*(1-d))):0;k[((y+32)%N)*N+(x+32)%N]=v;s+=v}
+ for(let i=0;i<NN;i++)k[i]/=s;fft2(k,z,false);KK.set(k)}
+const RE=new Float64Array(NN),IM=new Float64Array(NN);
+const grow=(v,u)=>{const z=(u-MU)/SG,w=v+(2*Math.exp(-z*z/2)-1)/T;return w<0?0:w>1?1:w};
+function pair(a,b){RE.set(a);IM.set(b);fft2(RE,IM,false);for(let i=0;i<NN;i++){RE[i]*=KK[i];IM[i]*=KK[i]}fft2(RE,IM,true);for(let i=0;i<NN;i++){a[i]=grow(a[i],RE[i]/NN);b[i]=grow(b[i],IM[i]/NN)}}
+const ZERO=new Float64Array(NN);
+function step(a,n=1){const b=Float64Array.from(a);for(let t=0;t<n;t++){ZERO.fill(0);pair(b,ZERO)}return b}
+const mod=(x,m)=>((x%m)+m)%m,wrap=d=>mod(d+32,N)-32;
+const sum=a=>{let s=0;for(let i=0;i<a.length;i++)s+=a[i];return s};
+function com(a){const out=[];for(const axis of [0,1]){const line=new Float64Array(N);for(let y=0;y<N;y++)for(let x=0;x<N;x++)line[axis?x:y]+=a[y*N+x];
+ let s=0,c=0;for(let i=0;i<N;i++){s+=line[i]*Math.sin(2*Math.PI*i/N);c+=line[i]*Math.cos(2*Math.PI*i/N)}out.push(mod(Math.atan2(s,c)*N/(2*Math.PI),N))}return out}
+const moved=(a,n)=>{const p=com(step(a,n)),q=com(a);return Math.hypot(wrap(p[0]-q[0]),wrap(p[1]-q[1]))};
+const H=(()=>{const a=new Float64Array(NN);ORBIUM.forEach((row,i)=>row.forEach((v,j)=>a[(10+i)*N+10+j]=v));return step(a,100)})();
+const C=com(H),MASS=sum(H),area=a=>{let n=0;for(let i=0;i<NN;i++)n+=a[i]>.1;return n},AREA=area(H),SPEED=moved(H,20);
+const VEL=(()=>{const p=com(step(H,5)),d=[wrap(p[0]-C[0]),wrap(p[1]-C[1])],n=Math.hypot(d[0],d[1]);return[d[0]/n,d[1]/n]})();
+function recovered(a){const m=sum(a),n=area(a);return .9*MASS<m&&m<1.1*MASS&&.85*AREA<n&&n<1.15*AREA&&moved(a,20)>.7*SPEED}
+function biteOf(spot,size=4){const body=Float64Array.from(H);let gone=0;for(let i=0;i<NN;i++){const y=wrap((i/N|0)-C[0]-spot[0]),x=wrap(i%N-C[1]-spot[1]);if(y*y+x*x<=size*size){gone+=H[i];body[i]=0}}return{body,frac:gone/MASS}}
+const facing=s=>s[0]||s[1]?Math.atan2(s[0],s[1]):Math.atan2(VEL[0],VEL[1]);
+function mirror(a){const v=VEL,o=new Float64Array(NN),g=(i,j)=>a[mod(i,N)*N+mod(j,N)];for(let y=0;y<N;y++)for(let x=0;x<N;x++){const dy=wrap(y-C[0]),dx=wrap(x-C[1]),d=v[0]*dy+v[1]*dx,py=C[0]+2*v[0]*d-dy,px=C[1]+2*v[1]*d-dx,y0=Math.floor(py),x0=Math.floor(px),fy=py-y0,fx=px-x0;
+ o[y*N+x]=g(y0,x0)*(1-fy)*(1-fx)+g(y0+1,x0)*fy*(1-fx)+g(y0,x0+1)*(1-fy)*fx+g(y0+1,x0+1)*fy*fx}return o}
+const clip=x=>x<0?0:x>1?1:x;
+function operate(body,spot,[graft,boost,turn,reach,width,dose]){const m=mirror(body),a=facing(spot)+turn,qy=C[0]+reach*Math.sin(a),qx=C[1]+reach*Math.cos(a);
+ return body.map((v,i)=>{const x=clip(((1-graft)*v+graft*Math.max(v,m[i]))*boost),dy=wrap((i/N|0)-qy),dx=wrap(i%N-qx);return clip(x+dose*(dy*dy+dx*dx<=width*width?1:0))})}
+// Many copies at once, a few steps at a time, so the screen can show them racing. The plainly lost stop early, as on the server.
+class Race{constructor(bodies){this.c=bodies.map(a=>({a:Float64Array.from(a),live:true,won:false,mass:sum(a)/MASS}));this.t=0;this.done=false}
+ tick(n=1){for(let k=0;k<n&&!this.done;k++){const l=this.c.filter(c=>c.live);for(let i=0;i<l.length;i+=2){if(l[i+1])pair(l[i].a,l[i+1].a);else{ZERO.fill(0);pair(l[i].a,ZERO)}}this.t++;
+   if(this.t%25===0)for(const c of l){c.mass=sum(c.a)/MASS;if(c.mass<=.1||c.mass>=4)c.live=false}
+   if(this.t>=STEPS||!l.length){this.done=true;for(const c of this.c)c.won=c.live&&recovered(c.a)}}return this.done}
+ finish(){this.tick(STEPS+1);return this.c.map(c=>c.won)}}
+const tryOut=(spot,size,list)=>{const b=biteOf(spot,size).body;return new Race(list.map(s=>s?operate(b,spot,s):b)).finish()};
+// The rules of one night (rules.py), the same on the phone and on the Sprite. RULES is rules.json.
+const SPOTS=[];for(let y=-RULES.reach;y<=RULES.reach;y++)for(let x=-RULES.reach;x<=RULES.reach;x++)if(y*y+x*x<=RULES.reach**2)SPOTS.push([y,x]);
+const same=(a,b)=>a[0]===b[0]&&a[1]===b[1],spotIndex=s=>SPOTS.findIndex(t=>same(s,t));
+const ZONES=["middle","nose","front left","left side","back left","tail","back right","right side","front right"];
+const axes=([y,x])=>[y*VEL[0]+x*VEL[1],x*VEL[0]-y*VEL[1]];
+const spotAt=(ahead,left)=>{const y=ahead*VEL[0]-left*VEL[1],x=ahead*VEL[1]+left*VEL[0];let best=null,d=1e9;for(const s of SPOTS){const q=(s[0]-y)**2+(s[1]-x)**2;if(q<d-1e-12){d=q;best=s}}return best};
+const zone=s=>{const[a,l]=axes(s);return Math.hypot(a,l)<3?ZONES[0]:ZONES[1+mod(Math.round(Math.atan2(l,a)*180/Math.PI/45),8)]};
+const far=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+const bagSize=n=>RULES.bags[Math.min(n,RULES.bags.length)-1];
+const fill=g=>Math.max(RULES.floor,g),reaches=(at,s)=>far(at,s)<=RULES.span;
+const eaten=b=>b.reduce((p,q)=>p+fill(q.gone),0),kills=b=>b.filter(q=>q.result==="died").length;
+const over=b=>kills(b)>=RULES.kills?"won":eaten(b)>=RULES.cap?"full":SPOTS.some(s=>b.every(q=>far(s,q.spot)>=RULES.apart))?null:"stuck";
+const mayBite=(night,b,spot,big)=>spotIndex(spot)<0?"That misses Pip.":b.some(q=>far(spot,q.spot)<RULES.apart)?"You already bit there tonight.":big&&(night<RULES.big_from||b.some(q=>q.big))?"No big bite left.":over(b)?"The night is over.":null;
+// Pip's insides (body.py), the same on the phone and on the Sprite. BODY is body.json. A place is [cells ahead, cells to the left].
+const ORGANS=Object.keys(BODY.organs),LUNGS=["left lung","right lung"];
+const POINTS=Object.fromEntries(ORGANS.map(k=>{const o=BODY.organs[k],out=[];if(o.path){for(let j=0;j+1<o.path.length;j++){const[a,l]=o.path[j],[c,m]=o.path[j+1],n=Math.ceil(Math.hypot(c-a,m-l)*4);for(let i=0;i<n;i++)out.push([a+(c-a)*i/n,l+(m-l)*i/n])}
+  const t=o.taper==null?1:o.taper;return[k,out.map(([a,l],i)=>[a,l,1-(1-t)*i/out.length])]}
+ const[a,l]=o.at,[p,q]=o.r;for(let i=-8;i<9;i++)for(let j=-8;j<9;j++)if((i/2/p)**2+(j/2/q)**2<=1)out.push([a+i/2,l+j/2,1]);return[k,out]}));
+const hits=(()=>{const m=new Map();return(spot,size)=>{const key=spot+":"+size;if(m.has(key))return m.get(key);const[a,l]=axes(spot),out={};for(const k of ORGANS){const pts=POINTS[k],under=pts.filter(([p,q])=>(p-a)**2+(q-l)**2<=size*size),n=under.length;
+  if(BODY.organs[k].path){if(n>=4)out[k]=Math.min(1,.5+n/32)*Math.max(...under.map(u=>u[2]))}else if(n>=.15*pts.length)out[k]=Math.min(1,.25+n/pts.length)}m.set(key,out);return out}})();
+const freshPip=()=>({blood:1,warm:37,acid:0,press:0,air:1,t:0,open:false,skin:false,cuts:{},mended:[],ooze:0,dead:null});
+function wound(p,found,skin){Object.assign(p,{t:0,open:false,skin:!!skin,dead:null,press:0,air:1,ooze:0});p.cuts={};for(const k in found)p.cuts[k]={s:found[k]*(p.mended.includes(k)?BODY.mended:1),left:1,lost:0};return p}
+function pump(p){const c=p.cuts.heart;return clip((p.blood-.35)/.5)*(1-.9*p.press)*(1-(c?.4*c.s*c.left:0))}
+const between=(x,a,b)=>x<a?a:x>b?b:x,clotting=p=>between(1-.2*(37-p.warm)-.7*p.acid,.1,1);
+function most(cuts,f){let best=null,top=-Infinity;for(const k in cuts)if(f(cuts[k])>top){top=f(cuts[k]);best=k}return best}
+const worseLung=c=>(c["right lung"]?c["right lung"].s:0)>(c["left lung"]?c["left lung"].s:0)?"right lung":"left lung";
+function tick(p){if(p.dead)return;p.t++;const cuts=p.cuts,flow=pump(p),clot=clotting(p),worse=(.4+.6*flow)*(1+1.6*(1-clot));
+ for(const k in cuts){const c=cuts[k];if(k in BODY.bleeds){const x=BODY.bleeds[k]*c.s*c.left*worse;c.lost+=x;p.blood-=x}if(k in BODY.clots)c.left*=1-BODY.clots[k]*clot}
+ const ooze=(p.open?.0045:.0012)*(1-clot);p.ooze+=ooze;p.blood-=ooze;const leak=k=>k in cuts?cuts[k].s*cuts[k].left:0,chest=leak("left lung")+leak("right lung");p.press=between(p.press+.0105*chest-.001,0,1);
+ const room=1-.3*LUNGS.reduce((a,k)=>a+(k in cuts?cuts[k].s:0),0)-.3*p.press;p.air+=(room*(1-.95*leak("nerve knot"))*(.35+.65*flow)-p.air)*.016;p.warm=between(p.warm+(p.open?-.022:.008)-(p.skin?.006:0)-.008*(1-flow),20,37);
+ const clamped="artery"in cuts&&cuts.artery.by==="clamp";p.acid=between(p.acid+.008*Math.max(0,.7-flow)+.006*Math.max(0,.7-p.air)+.0055*leak("gut")+(clamped?.0012:0)-.0012,0,1);
+ if(p.blood<.4){const big=most(cuts,c=>c.lost);p.dead=big&&cuts[big].lost>=p.ooze?big:"cold"}else if(p.press>.95||flow<.08)p.dead=p.press>.5?worseLung(cuts):"heart";
+ else if(p.air<.3)p.dead="nerve knot"in cuts?"nerve knot":!chest?"heart":worseLung(cuts);else if(p.acid>.95)p.dead="gut"in cuts?"gut":"cold";else if(p.skin&&p.t>=BODY.skin)p.dead="skin"}
+function act(p,kit,doing,on=null,graft=null){const a=BODY.acts[doing];if(p.dead||p.t>=BODY.watch)return[false,"too late"];const use=a.uses;if(use&&!(kit[use]>0))return[false,`no ${use} left`];if(a.left&&!(on in a.left))return[false,`${doing} does nothing for the ${on}`];
+ if(doing!=="close")p.open=p.open||doing!=="blood"&&doing!=="warm";const c=p.cuts[on],idle=a.left&&(!c||c.left<=a.left[on])||doing==="graft"&&!p.skin;for(let i=idle?Math.min(a.s,8):a.s;i>0;i--)tick(p);
+ if(p.dead)return[false,"Pip died under the knife"];if(idle)return[false,"nothing to mend there"];if(doing==="graft"){if(graft&&!graft())return[false,"no copy lived with that graft"];p.skin=false}
+ if(a.left){c.left=Math.min(c.left,a.left[on]);c.by=doing;if(doing==="needle")p.press=.05;if(!p.mended.includes(on))p.mended.push(on)}
+ if(doing==="blood"){p.blood=Math.min(1,p.blood+.3);p.warm=Math.max(20,p.warm-.3)}if(doing==="warm")p.warm=Math.min(37,p.warm+1.6);if(doing==="close")p.open=false;if(use)kit[use]--;return[true,""]}
+function watch(p){if(p.open&&!p.dead){for(let i=0;i<BODY.acts.close.s;i++)tick(p);p.open=false}while(!p.dead&&p.t<BODY.watch)tick(p);return!p.dead}
+const livesAlone=p=>watch(JSON.parse(JSON.stringify(p)));
+function restPip(p){for(const[k,whole]of[["blood",1],["warm",37],["acid",0]])p[k]+=(whole-p[k])*BODY.carry;return Object.assign(p,{cuts:{},press:0,air:1,t:0,skin:false,open:false,ooze:0})}
+function signs(p){const lost=1-p.blood,c=p.cuts["nerve knot"],nerve=c?c.s*c.left:0,pulse=72+150*Math.min(lost,.33)-(lost>.33?260*(lost-.33):0)+45*p.press-6*(37-p.warm);
+ const runs=(...ks)=>ks.some(k=>k in p.cuts&&p.cuts[k].left>.15),seen=[[runs("artery","heart"),"bright blood in spurts"],[runs("left vein","right vein","liver"),"dark blood welling up"],[runs("gut"),"green water in the wound"],[runs(...LUNGS),"bubbles in the wound"],[p.press>.3,"one side of the chest is stiff"],[nerve>.2,"long gaps between breaths"],[p.skin,"the glow is fraying at the edges"]].filter(x=>x[0]).map(x=>x[1]);
+ return{seconds:p.t,pulse:Math.round(Math.max(20,pulse)),pressure:Math.round(15+100*pump(p)),breaths:Math.round((14+26*lost+14*p.press)*(1-.8*nerve)),oxygen:Math.round(100*clip(p.air)),warmth:Math.round(p.warm*10)/10,seen}}
+const r3=x=>Math.round(x*1000)/1000,r2=x=>Math.round(x*100)/100;
+const vitals=p=>{const{seen,...rest}=signs(p);return{...rest,blood:r3(p.blood),acid:r3(p.acid),press:r3(p.press),cuts:Object.fromEntries(Object.entries(p.cuts).map(([k,c])=>[k,[r2(c.s),r2(c.left)]])),skin:p.skin,dead:p.dead}};
+const FIRST={artery:"clamp",heart:"thread",liver:"pack","left lung":"needle","right lung":"needle","nerve knot":"tube","left vein":"clamp","right vein":"clamp",gut:"thread"};
+const trayOf=(night,extra=[])=>{const kit={...BODY.trays[Math.min(night,BODY.trays.length)-1]};for(const x of extra.slice(0,BODY.extras))kit[x]=(kit[x]||0)+1;return kit};
+function countExtra(spots,night){if(!spots.length)return["clamp","graft"].slice(0,BODY.extras);const need={},out=[];for(const s of spots.slice(-12))for(const k in hits(s,RULES.size))need[FIRST[k]]=(need[FIRST[k]]||0)+(/vein|gut/.test(k)?.5:1);
+ for(let i=0;i<BODY.extras;i++){const kit=trayOf(night,out),u=Object.keys(need).sort().reduce((a,b)=>need[b]/(kit[b]+.5)>need[a]/(kit[a]+.5)?b:a);out.push(u)}return out}
+// The standing protocol: plain code, always the same order. step(do, on) carries out one order and says whether it worked.
+function protocol(p,kit,graft=null,step=null){const go=(d,on=null)=>!p.dead&&(step?step(d,on):act(p,kit,d,on,graft)[0]),cut=k=>k in p.cuts&&p.cuts[k].left>.5;go("examine");
+ if(cut("artery")){if(kit.clamp)go("clamp","artery");else if(kit.thread)go("stitch","artery")}if(cut("heart")){if(kit.thread)go("stitch","heart");else if(kit.pack)go("pack","heart")}if(cut("liver")){if(kit.pack)go("pack","liver");else if(kit.thread)go("stitch","liver")}
+ for(const k of LUNGS)if(cut(k)&&kit.needle)go("needle",k);if(cut("nerve knot")&&kit.tube)go("tube","nerve knot");for(const k of LUNGS)if(cut(k)&&kit.patch)go("patch",k);if(kit.blood&&p.blood<.8)go("blood");if(p.skin&&kit.graft)go("graft")||kit.graft&&go("graft");
+ for(const k of["left vein","right vein"])if(cut(k)){if(kit.clamp)go("clamp",k);else if(kit.thread)go("stitch",k)}if(cut("gut")){if(kit.thread)go("stitch","gut");else if(kit.clamp)go("clamp","gut")}if(p.warm<36)go("warm");go("close");return watch(p)}
+// Preview only: stands where the Sprite stands. No model and no network. A stand-in made of plain code packs, operates and studies,
+// and every line it leaves says so. START is starter.json: the same eight first pages the Sprite begins with.
+const API=(()=>{const WHO={state:"standin"},KEY="codeblue-preview";
+ const fresh=()=>({pages:START.pages.map(p=>({id:p.id,title:p.title,s:p.s,at:p.at,by:"starter sheet",saved:0,lost:0})),next:START.pages.length+1,torn:[],bites:[],bites_total:0,nights:0,firsts:[],streak:0,best:0,promises:{kept:0,broken:0},promise:null,night:null,dawn:null});
+ let F=fresh(),job=null;try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.pages&&d.pages.length){F=d;if(F.bites_total==null)F.bites_total=(F.bites||[]).length;if(F.nights==null)F.nights=0}}catch(e){}
+ const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(F))}catch(e){}};
+ const copy=x=>JSON.parse(JSON.stringify(x)),rest=()=>new Promise(r=>setTimeout(r,0));
+ // the same draws and nudges as book.py, with this device's dice
+ const LOW=[0,.9,-Math.PI,0,2,0],HIGH=[1,1.6,Math.PI,12,6,.5],LOOSE=[.1,.05,.25,1,.45,.05],rnd=(a,b)=>a+(b-a)*Math.random(),bell=()=>Math.sqrt(-2*Math.log(1-Math.random()))*Math.cos(TAU*Math.random());
+ const limit=s=>s.map((v,i)=>{if(i===2)v=mod(v+Math.PI,TAU)-Math.PI;return Math.round(clamp(v,LOW[i],HIGH[i])*1000)/1000});
+ const draw=()=>limit([rnd(0,1),rnd(.9,1.6),Math.random()<.7?bell()*.9:rnd(-Math.PI,Math.PI),rnd(0,12),rnd(2,6),rnd(0,.5)]);
+ const near=(s,n)=>Array.from({length:n},(_,i)=>i?limit(s.map((v,k)=>v+LOOSE[k]*bell())):s);
+ // bites a page saves, tried once each on this device; the starter pages bring their answers with them
+ const seen=new Map(),deadly=(spot,size)=>START.alone[size][spotIndex(spot)]==="0";
+ function saves(p,spot,size){if(!reaches(p.at,spot))return false;const st=START.pages.find(q=>q.id===p.id);if(st)return st.cover[size][spotIndex(spot)]==="1";const k=p.id+":"+spot+":"+size;if(!seen.has(k))seen.set(k,tryOut(spot,size,[p.s])[0]);return seen.get(k)}
+ const coarse=(p,i)=>{const s=SPOTS[i];return reaches(p.at,s)&&saves(p,(s[0]+s[1])%2?SPOTS.find(q=>!((q[0]+q[1])%2)&&Math.abs(q[0]-s[0])+Math.abs(q[1]-s[1])===1&&reaches(p.at,q))||s:s,RULES.size)};
+ function weights(b,floor=.15){if(!b.length)return SPOTS.map(s=>Math.exp(-(s[0]**2+s[1]**2)/32));const w=SPOTS.map(()=>floor/SPOTS.length);b.slice(-20).reverse().forEach((x,age)=>{const k=SPOTS.map(s=>Math.exp(-(far(s,x.spot)**2)/8)),t=k.reduce((p,q)=>p+q,0);k.forEach((v,i)=>w[i]+=.85**age*v/t)});return w}
+ async function pack(pages,w,n){const rows=new Map();for(const p of pages){const row=[];let end=performance.now()+8;
+  for(let i=0;i<SPOTS.length;i++){row.push(coarse(p,i));if(performance.now()>end){await rest();end=performance.now()+8}}
+  rows.set(p.id,row);await rest()}let open=w.map((x,i)=>START.alone[RULES.size][i]==="0"?x:0),out=[];while(out.length<Math.min(n,pages.length)){let best=null,top=-1;for(const p of pages){if(out.includes(p))continue;const v=rows.get(p.id).reduce((a,c,i)=>a+(c?open[i]:0),0);if(v>top){top=v;best=p}}out.push(best);open=open.map((x,i)=>rows.get(best.id)[i]?0:x)}return out}
+ function guess(){if(F.promise&&F.promises.kept>=F.promises.broken)return[zone(F.promise),"You said so, and you mostly keep your word."];if(!F.firsts.length)return["middle","Most people start in the middle."];const c={};F.firsts.slice().reverse().forEach((s,i)=>{c[zone(s)]=(c[zone(s)]||0)+.8**i});const z=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];return[z,F.promise?"You said something else, but this is where you usually start.":"This is where you usually start."]}
+ const shelf=()=>F.pages.map(p=>({id:p.id,title:p.title,at:p.at,by:p.by,when:p.when||"",saved:p.saved,lost:p.lost}));
+ function view(){const n=F.night;if(!n)return{night:null,best:F.best,streak:F.streak,bites_on_file:F.bites_total||0,nights_played:F.nights||0,promises:F.promises,awake:false};const used=new Set(n.bites.concat(n.frozen?[n.frozen]:[]).flatMap(x=>x.tried.map(t=>t[0])));
+  return copy({night:n.n,id:n.id,bites_on_file:(F.bites_total||0)+(n.frozen?1:0),nights_played:F.nights||0,promises:F.promises,awake:false,bag:n.bag.map(p=>used.has(p.id)||n.over?{...p}:{down:true}),sealed:true,who:WHO,bites:n.bites,over:n.over,kit:n.kit,tray:n.tray,extra:n.extra,extra_by:n.extra_by,pip:{blood:n.pip.blood,warm:n.pip.warm,acid:n.pip.acid,mended:n.pip.mended},best:F.best,streak:F.streak,theatre:n.theatre,frozen:n.frozen,shelf:n.shelf,past:F.bites.slice(0,F.bites.length-n.bites.length).map(b=>[...b.spot,b.result]),tlog:n.log,question:null,
+   ...(n.opened?{opened:n.opened}:{}),...(n.over?{score:{doctor:n.bites.filter(b=>b.tried.some(t=>t[1])).length,of:n.bites.filter(b=>b.result!=="healed").length,twin:null,ops:{of:0,doctor:0,code:0,fixed_of:n.bites.filter(b=>b.op).length,fixed_saved:n.bites.filter(b=>b.op&&b.result==="saved").length}}}:{})})}
+ async function night(){if(F.night&&!F.night.over)return view();if(F.dawn==="packing")return{packing:true};const n=F.streak+1,g=guess(),bag=F.bites.length?await pack(F.pages,weights(F.bites),bagSize(n)):START.orders.newcomers.pages.slice(0,2).map(p=>F.pages.find(q=>q.id===p.id)||p);
+  const extra=countExtra(F.bites.map(b=>b.spot),n);F.night={id:String(Math.random()).slice(2,10),n,bag:bag.map(p=>({id:p.id,title:p.title,at:p.at,s:p.s})),guess:g,promise:F.promise,shelf:shelf(),bites:[],pip:freshPip(),extra,extra_by:"counting",kit:trayOf(n,extra),tray:trayOf(n,extra),over:null,theatre:null,frozen:null,log:[]};F.promise=F.dawn=null;keep();return view()}
+ function land(x){const n=F.night;n.bites.push(x);n.frozen=null;n.theatre=null;n.pip=x.result==="died"?freshPip():restPip(n.pip);F.bites=F.bites.concat([{spot:x.spot,zone:x.zone,big:x.big,gone:x.gone,result:x.result,cuts:x.cuts,cause:x.cause}]).slice(-30);F.bites_total=(F.bites_total||0)+1;n.over=over(n.bites);if(n.over){F.nights=(F.nights||0)+1;F.streak=n.over==="won"?F.streak+1:0;F.best=Math.max(F.best,F.streak);F.dawn="asked"}keep()}
+ async function bite(id,spot,big){const n=F.night;if(!n||n.id!==id||n.theatre)return{error:"That night is over."};const no=mayBite(n.n,n.bites,spot,big);if(no)return{error:no};const size=big?RULES.big:RULES.size,alone=!deadly(spot,size),tried=alone?[]:n.bag.filter(p=>reaches(p.at,spot)).map(p=>[p.id,saves(p,spot,size)]),good=tried.find(t=>t[1]);
+  wound(n.pip,hits(spot,size),!alone&&!good);const lives=livesAlone(n.pip);
+  const x={spot,zone:zone(spot),big,gone:biteOf(spot,size).frac,tried,result:!lives?"died":good?"saved":"healed",cuts:Object.fromEntries(Object.entries(n.pip.cuts).map(([k,c])=>[k,Math.round(c.s*100)/100])),skin:n.pip.skin?"torn":good?"page":"holds",page:good?good[0]:null,by:good?`page ${good[0]}`:""};
+  for(const t of tried){const p=F.pages.find(p=>p.id===t[0]);if(p)p[t[1]?"saved":"lost"]++}
+  if(!n.bites.length){const z=zone(spot);n.opened={zone:z,right:z===n.guess[0],guess:{zone:n.guess[0],why:n.guess[1]}};if(n.promise){const k=far(spot,n.promise)<=RULES.near;F.promises[k?"kept":"broken"]++;n.opened.kept=k}F.firsts=F.firsts.concat([spot]).slice(-10)}
+  n.log=[];if(!lives){n.theatre="open";n.frozen=x;keep();job=operateOn(x,size);return view()}watch(n.pip);land(x);return view()}
+ const DOING={examine:"Looks inside",clamp:"Clamps the {}",stitch:"Stitches the {}",pack:"Packs the {}",needle:"Puts a needle in the {}",patch:"Patches the {}",tube:"Breathes for Pip through a tube",blood:"Gives a unit of blood",warm:"Warms Pip",graft:"Grafts a page over the hole",close:"Closes"};
+ async function operateOn(x,size){const n=F.night,p=n.pip,kit=n.kit,say=(tool,text,more)=>n.log.push({who:WHO,tool,text,...more});await rest();
+  say("protocol","The stand-in runs the standing protocol: plain code, not the AI. Fast bleeding first, then chest, breathing, blood, skin.");
+  // A graft rehearsal is 12 copies x 300 steps: run it in 8 ms slices so the screen and
+  // taps stay live, instead of one multi-second block. protocol() itself stays the shared
+  // synchronous one: when it asks for a rehearsal we have not run yet, it throws, we run
+  // that rehearsal chunked, restore Pip/the tray/the log to before surgery, and replay.
+  // The replay is deterministic and consumes the rehearsals in the same order, so the
+  // orders, the log and the outcome are exactly what the blocking version produced.
+  let graftS=null;const attempts=[];const NEED={};
+  const rehearse=async()=>{const pages=F.pages.filter(q=>!x.tried.some(t=>t[0]===q.id)).sort((a,b)=>far(a.at,x.spot)-far(b.at,x.spot)).slice(0,2);
+   const list=pages.flatMap(q=>near(q.s,3)).concat(Array.from({length:6},draw)).slice(0,12);
+   const body=biteOf(x.spot,size).body,race=new Race(list.map(q=>operate(body,x.spot,q)));
+   while(!race.done){const end=performance.now()+8;while(!race.done&&performance.now()<end)race.tick(1);await rest()}
+   return{list,lived:race.c.map(c=>c.won)}};
+  const snapP=copy(p),snapKit=copy(kit),snapLog=n.log.length;
+  const restore=(o,snap)=>{for(const k of Object.keys(o))delete o[k];Object.assign(o,copy(snap))};
+  while(true){restore(p,snapP);restore(kit,snapKit);n.log.length=snapLog;graftS=null;let used=0;
+   const graft=()=>{if(used>=attempts.length)throw NEED;const{list,lived}=attempts[used++],k=lived.indexOf(true);
+    say("rehearse",`Rehearsed a graft on ${list.length} copies: ${lived.filter(Boolean).length||"none"} lived.`,{copies:list,lived});
+    if(k>=0)graftS=list[k];return k>=0};
+   const step=(doing,on=null)=>{const[ok,why]=act(p,kit,doing,on,graft);say("order",DOING[doing].replace("{}",on||"")+(ok&&!why?".":`: ${why}.`),{do:doing,on,ok,v:vitals(p),kit:{...kit}});return ok};
+   try{protocol(p,kit,graft,step);break}catch(e){if(e!==NEED)throw e;attempts.push(await rehearse())}}
+  watch(p);const lived=!p.dead;
+  say("end",lived?"Five minutes after the bite Pip is still alive.":`Pip dies of its ${p.dead}, ${p.t} seconds after the bite.`,{v:vitals(p),kit:{...kit}});
+  land({...x,op:true,result:lived?"saved":"died",s:graftS,who:WHO,let_go:false,code:lived,secs:p.t,...(lived?{}:{cause:p.dead})})}
+ // between nights: sixty copies of a bite that killed, a new page for it, a page torn if the book is full
+ async function study(log){const n=F.night,say=t=>log.push({who:WHO,tool:"dawn",text:t});say(`Read your file: ${plural(F.bites.length,"bite")}.`);const died=n.bites.filter(b=>b.result==="died"&&!F.pages.some(p=>far(p.at,b.spot)<2&&saves(p,b.spot,RULES.size))).slice(-2);
+  const add=(s,spot)=>{const kind=`Skin patch, ${zone(spot)}`;let t=kind;for(let k=2;F.pages.some(p=>p.title===t);k++)t=`${kind} (${k})`;const p={id:F.next++,title:t,s,at:spot,by:"stand-in",when:"in this preview",saved:0,lost:0};F.pages.push(p);return p};
+  for(const b of died){const body=biteOf(b.spot,RULES.size).body;let best=null,won=null,lived=0;for(let g=0;g<3&&!won;g++){const list=(best?near(best,10):[]).concat(Array.from({length:20},draw)).slice(0,20),r=new Race(list.map(s=>operate(body,b.spot,s)));while(!r.done){const end=performance.now()+8;while(!r.done&&performance.now()<end)r.tick(1);await rest()}const k=r.c.findIndex(c=>c.won);lived+=r.c.filter(c=>c.won).length;if(k>=0)won=list[k];else best=list[r.c.reduce((a,c,i)=>Math.abs(c.mass-1)<Math.abs(r.c[a].mass-1)?i:a,0)]}
+   if(!won){say(`Practised the ${zone(b.spot)} bite 60 times: none lived.`);continue}const p=add(won,b.spot);let gone=null;if(F.pages.length>RULES.book){const kept=await pack(F.pages,weights(F.bites,2),RULES.book);gone=F.pages.find(q=>!kept.includes(q));F.pages=F.pages.filter(q=>q!==gone);F.torn.push({title:gone.title})}say(`Practised the ${zone(b.spot)} bite. Wrote page “${p.title}”${gone?` and tore out “${gone.title}”`:""}.`)}
+  say(`Packed ${plural(bagSize(F.streak+1),"page")} for you and sealed a guess.`);F.dawn="done";F.dawnLog=log;keep()}
+ let log=[];
+ return{live:false,night,bite,async look(){const n=F.night;await new Promise(r=>setTimeout(r,60));if(n&&n.theatre&&!job){land({...n.frozen,op:true,who:WHO,s:null,cause:"skin"})}if(n&&n.theatre)return{theatre:"open",log:n.log.slice(),waited:0};if(F.dawn==="packing"&&!log.busy){F.dawn="done"}const v=view();return F.dawn?{...v,dawn:F.dawn,log:(F.dawn==="done"&&!log.length?F.dawnLog||[]:log).slice()}:{...v,log:n?n.log:[]}},
+  async promise(spot){if(F.dawn!=="asked")return{error:"Nobody is asking."};F.promise=spot;F.dawn="packing";log=[];log.busy=true;keep();const l=log;study(l).catch(()=>{F.dawn="done"}).then(()=>{l.busy=false});return{dawn:"packing",log:[]}},
+  async status(){return{book:shelf(),torn:F.torn.slice(-5),diary:[],tally:{},awake:false,connected:false,connector:null,models:[],sprite:null,bites_on_file:F.bites_total||0,nights_played:F.nights||0,promises:F.promises}},async forget(){F=fresh();try{localStorage.removeItem(KEY)}catch(e){}return{forgotten:true}}}})();
+// Everything on the canvas. Pip is the simulation itself, drawn as light, always turned so that its nose points up.
+const $=id=>document.getElementById(id),TAU=2*Math.PI,clamp=(x,a,b)=>x<a?a:x>b?b:x,mix=(a,b,t)=>a+(b-a)*t;
+const calmly=!!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion:reduce)").matches);
+const RAMP={ok:[[6,44,84],[14,120,150],[64,214,190],[200,255,218],[255,255,245]],copy:[[44,24,104],[98,60,204],[170,120,255],[228,200,255],[255,250,255]],bad:[[84,8,36],[168,26,60],[244,80,84],[255,190,140],[255,250,230]]};
+const ramp=(k,x)=>{const r=RAMP[k],i=Math.min(3,x*4|0),f=x*4-i;return[0,1,2].map(n=>mix(r[i][n],r[i+1][n],f))};
+const cv=$("stage"),ctx=cv.getContext("2d"),sheet=(n=64)=>{const c=document.createElement("canvas");c.width=c.height=n;return c};
+const bodyC=sheet(),chunkC=sheet(),panelC=sheet(),smallC=sheet(16);
+let W=360,HT=360,DPR=1,clock=0,shake=0,flash=null,bits=[],rings=[];
+// V: what the stage shows. mode: swim (Pip lives), hold (frozen after a bite), run (after an operation, or falling apart), panels (copies racing), none
+const V={mode:"swim",field:H,com:C,eye:[...C],slip:[0,0],mass:1,look:"ok",eyes:"calm",dim:0,fade:1,chunk:null,aim:null,marks:[],past:[],lamps:[],panels:null,head:[...VEL],drift:0,tail:0,label:"",room:null,cuts:{},showOrgans:true,heal:null,vit:null,woundAge:0,zoom:1,pan:[0,0]};
+const TURN=-Math.PI/2-Math.atan2(VEL[0],VEL[1]),TC=Math.cos(TURN),TS=Math.sin(TURN);
+let dprCap=1.5,dprCool=0,dprFast=0;
+function fit(){const r=cv.getBoundingClientRect();W=r.width||360;HT=r.height||360;DPR=Math.min(dprCap,window.devicePixelRatio||1);cv.width=Math.round(W*DPR);cv.height=Math.round(HT*DPR)}
+// Adaptive resolution: software raster of a 1.5x canvas is the frame cost on slow phones, so
+// step the backing store down when frames run long and back up when there is headroom.
+function adaptDPR(emaMs,nowMs){if(nowMs<dprCool)return;
+ if(emaMs>26&&dprCap>1){dprCap=dprCap>1.2?1.15:1;dprCool=nowMs+700;dprFast=0;fit()}
+ else if(emaMs<11&&dprCap<1.5){if(++dprFast>=3){dprCap=dprCap<1.1?1.15:1.5;dprCool=nowMs+3000;dprFast=0;fit()}}
+ else dprFast=0}
+const cell=()=>Math.min(W/25,HT/25)*V.zoom,mid=()=>[W/2+V.pan[0],HT/2+V.pan[1]];
+const toScreen=([y,x])=>{const c=cell(),[mx,my]=mid();return[mx+(x*TC-y*TS)*c,my+(x*TS+y*TC)*c]};      // from cells off the middle of Pip, as in rules.js
+const toSpot=(px,py)=>{const c=cell(),[mx,my]=mid(),u=(px-mx)/c,v=(py-my)/c;return[v*TC-u*TS,u*TC+v*TS]};
+let SX=0,SY=0;const upright=()=>ctx.setTransform(DPR,0,0,DPR,SX*DPR,SY*DPR),turned=(x,y)=>ctx.setTransform(DPR*TC,DPR*TS,-DPR*TS,DPR*TC,(x+SX)*DPR,(y+SY)*DPR);
+// turn a field into light, centred on (y,x); hurt slides the colour from calm to red. Returns the part of a cell left over
+function light(field,to,at,look,hurt=0){const g=to.getContext("2d"),im=to._im||(to._im=g.createImageData(64,64)),iy=Math.round(at[0]),ix=Math.round(at[1]),d=im.data;
+ const key=look+":"+Math.round(hurt*20);let t=light.cache&&light.cache.get(key);
+ if(!t){t=new Uint8ClampedArray(1024);for(let i=0;i<256;i++){const a=ramp(look,i/255),b=ramp("bad",i/255);for(let n=0;n<3;n++)t[i*4+n]=mix(a[n],b[n],hurt);t[i*4+3]=Math.min(1,i/255*4.2)*255}
+  (light.cache=light.cache||new Map()).set(key,t);if(light.cache.size>24)light.cache.delete(light.cache.keys().next().value)}
+ for(let y=0;y<64;y++)for(let x=0;x<64;x++){const v=field[((y+iy)&63)*64+((x+ix)&63)]*255|0,p=((y+32)&63)*256+((x+32)&63)*4;d[p]=t[v*4];d[p+1]=t[v*4+1];d[p+2]=t[v*4+2];d[p+3]=t[v*4+3]}
+ g.putImageData(im,0,0);return[iy-at[0],ix-at[1]]}
+// Pip lives within ~15 cells of the middle of its 64x64 sheet; drawing only the middle
+// 44x44 cuts the big scaled-image raster to under half with nothing visible lost.
+function paint(src,off,x,y,c,alpha=1){turned(x,y);ctx.globalAlpha=alpha;ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="low";ctx.drawImage(src,10,10,44,44,(off[1]-22)*c,(off[0]-22)*c,44*c,44*c);ctx.globalAlpha=1;upright()}
+function eyes(x,y,c,head,mood){const h=[head[1]*TS+head[0]*TC,head[1]*TC-head[0]*TS];for(const s of[-1,1]){const ex=x+(h[1]*3+s*2.5*-h[0])*c,ey=y+(h[0]*3+s*2.5*h[1])*c,r=.95*c;ctx.lineWidth=Math.max(2,.38*c);ctx.lineCap="round";ctx.strokeStyle=ctx.fillStyle="#04121c";
+  if(mood==="calm"&&(clock%3.4)>.13){ctx.beginPath();ctx.arc(ex,ey,r,0,TAU);ctx.fill();ctx.fillStyle="#ffffff";ctx.beginPath();ctx.arc(ex-r*.3,ey-r*.35,r*.34,0,TAU);ctx.fill()}
+  else if(mood==="wide"){ctx.fillStyle="#ffffff";ctx.beginPath();ctx.arc(ex,ey,r*1.25,0,TAU);ctx.fill();ctx.fillStyle="#04121c";ctx.beginPath();ctx.arc(ex,ey,r*.5,0,TAU);ctx.fill()}
+  else{ctx.beginPath();ctx.moveTo(ex-r,ey);ctx.lineTo(ex+r,ey);ctx.stroke()}}}
+const dust=Array.from({length:46},(_,i)=>({x:(i*97%101)/101,y:(i*53%89)/89,d:.35+.3*(i%3),r:.6+(i%3)*.7}));
+const waterC=document.createElement("canvas");
+function water(){const red=V.dim>.5,look=V.look==="copy",key=[W,HT,DPR,look,red].join(":");
+ if(water.key!==key){water.key=key;waterC.width=Math.round((W+16)*DPR);waterC.height=Math.round((HT+16)*DPR);
+  const g=waterC.getContext("2d");g.setTransform(DPR,0,0,DPR,8*DPR,8*DPR);
+  let gr=g.createLinearGradient(0,0,0,HT);gr.addColorStop(0,look?"#150a2c":red?"#22070f":"#03111c");gr.addColorStop(1,look?"#241248":red?"#30080f":"#06202e");
+  g.fillStyle=gr;g.fillRect(-8,-8,W+16,HT+16);
+  gr=g.createRadialGradient(W/2,HT/2,10,W/2,HT/2,W*.6);gr.addColorStop(0,look?"rgba(150,100,255,.24)":red?"rgba(255,60,80,.2)":"rgba(70,200,210,.24)");gr.addColorStop(1,"rgba(0,0,0,0)");
+  g.fillStyle=gr;g.fillRect(0,0,W,HT)}
+ ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(waterC,(SX-8)*DPR,(SY-8)*DPR);upright();
+ for(const p of dust){const x=(p.x*W+Math.sin(clock*.5+p.y*9)*4+W)%W,y=(p.y*HT+V.drift*cell()*p.d)%HT;ctx.fillStyle=`rgba(200,245,255,${.1+p.d*.3})`;ctx.beginPath();ctx.arc(x,y,p.r,0,TAU);ctx.fill()}}
+const at=(field,m)=>m>.03?com(field):C;
+function creature(){if(!V.field||V.mode==="none")return;const c=cell(),[mx,my]=mid(),hurt=V.mode==="hold"?.7+.2*Math.sin(clock*6):clamp((Math.abs(V.mass-1)-.08)*3,0,1),alpha=V.fade;
+ if(V.mass>.02){const off=light(V.field,bodyC,V.eye,V.look,hurt),big=1.07;ctx.globalCompositeOperation="lighter";const s=smallC.getContext("2d");s.clearRect(0,0,16,16);s.drawImage(bodyC,0,0,16,16);turned(mx,my);ctx.globalAlpha=.45*alpha;ctx.drawImage(smallC,2.5,2.5,11,11,(off[1]-22)*c*big,(off[0]-22)*c*big,44*c*big,44*c*big);ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";upright();
+  paint(bodyC,off,mx,my,c,alpha);if(V.mass>.3&&V.mass<1.7){const[ex,ey]=toScreen([wrap(V.com[0]-V.eye[0]),wrap(V.com[1]-V.eye[1])]);ctx.globalAlpha=alpha;eyes(ex,ey,c,V.head,V.eyes);ctx.globalAlpha=1}}
+ if(V.chunk){const k=V.chunk,t=k.t,[dx,dy]=[Math.cos(k.ang)*t*7*c,Math.sin(k.ang)*t*7*c];paint(chunkC,k.off,mx+dx,my+dy,c*(1+t*.1),clamp(1-t/1.4,0,1))}}
+// the doctor's pages on Pip: a known page burns, a ruled-out page is an empty ring, an unknown one glows
+function lamps(){for(const l of V.lamps){const[x,y]=toScreen(l.at),r=5.5,on=V.aim&&reaches(l.at,V.aim.spot);
+  if(l.is==="up"){ctx.strokeStyle="rgba(150,255,215,.35)";ctx.lineWidth=1.2;ctx.setLineDash([3,4]);ctx.beginPath();ctx.arc(x,y,RULES.span*cell(),0,TAU);ctx.stroke();ctx.setLineDash([])}
+  ctx.globalAlpha=l.is==="out"?.4:1;ctx.fillStyle=l.is==="up"?"#8dffd6":l.is==="out"?"#04121c":"#d9b8ff";ctx.strokeStyle=l.is==="out"?"#d9b8ff":"#1b0d33";ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x,y-r-1);ctx.lineTo(x+r+1,y);ctx.lineTo(x,y+r+1);ctx.lineTo(x-r-1,y);ctx.closePath();ctx.fill();ctx.stroke();ctx.globalAlpha=1;
+  if(on&&l.is!=="out"){ctx.strokeStyle=l.is==="up"?"#8dffd6":"#d9b8ff";ctx.lineWidth=1.5;const[ax,ay]=toScreen(V.aim.spot);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(ax,ay);ctx.stroke()}}}
+
+// Pip's insides, drawn where body.json puts them (axes: cells ahead, cells to Pip's left; nose is up on screen).
+const ORGAN_COLOR={"nerve knot":"#ffe066","left lung":"#7fd4ff","right lung":"#7fd4ff",heart:"#ff6b78",liver:"#c98aff",gut:"#8dff9a",artery:"#ff4455","left vein":"#8a7dff","right vein":"#8a7dff"};
+const organAt=(a,l)=>toScreen([a*VEL[0]-l*VEL[1],a*VEL[1]+l*VEL[0]]);
+function organs(){if(!V.showOrgans||V.mode==="none")return;const c=cell(),pulse=.65+.35*Math.sin(clock*4);
+ for(const k of ORGANS){const o=BODY.organs[k],cut=V.cuts&&V.cuts[k],left=cut?cut[1]:0;
+  if(o.path){ctx.beginPath();o.path.forEach(([a,l],i)=>{const[x,y]=organAt(a,l);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.strokeStyle=ORGAN_COLOR[k];ctx.globalAlpha=cut?.95:.55;ctx.lineWidth=Math.max(2,(k==="artery"?3.4:2.2)*c/10);ctx.lineCap="round";ctx.stroke();ctx.globalAlpha=1;
+   if(cut&&left>.15){const[a,l]=o.path[1],[x,y]=organAt(a,l);ctx.strokeStyle=`rgba(255,60,80,${pulse})`;ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,7,0,TAU);ctx.stroke()}}
+  else{const[x,y]=organAt(o.at[0],o.at[1]),rx=o.r[1]*c,ry=o.r[0]*c  /* ahead is up on screen, left is sideways */;ctx.beginPath();ctx.ellipse(x,y,Math.max(rx,6),Math.max(ry,6),0,0,TAU);
+   ctx.fillStyle=ORGAN_COLOR[k];ctx.globalAlpha=cut?.5:.28;ctx.fill();ctx.globalAlpha=cut?1:.75;ctx.strokeStyle=cut&&left>.15?"#ff5468":ORGAN_COLOR[k];ctx.lineWidth=cut&&left>.15?2.5:1.4;ctx.stroke();ctx.globalAlpha=1;
+   if(cut&&left>.15){ctx.strokeStyle=`rgba(255,60,80,${pulse})`;ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(x,y,Math.max(rx,6)+3,Math.max(ry,6)+3,0,0,TAU);ctx.stroke()}}}}
+
+// woundRadius/dropletOffset: free model kilo/nvidia/nemotron-3.5-super-vl:free, harness-verified.
+function woundRadius(severity, left, cellPx) {
+  if (!Number.isFinite(severity) || !Number.isFinite(left) || !Number.isFinite(cellPx)) return 0;
+  if (severity <= 0 || left <= 0 || cellPx <= 0) return 0;
+  return Math.min(Math.sqrt(severity * left), 1) * cellPx * 0.45;
+}
+
+function healProgress(startMs, nowMs, durMs, pausedMs) {
+  if (!Number.isFinite(startMs) || !Number.isFinite(nowMs) || !Number.isFinite(durMs)) return 0;
+  const paused = Number.isFinite(pausedMs) ? pausedMs : 0;
+  const elapsed = nowMs - startMs - paused;
+  if (durMs <= 0) return elapsed >= 0 ? 1 : 0;
+  return Math.min(1, Math.max(0, elapsed / durMs));
+}
+
+function dropletOffset(i, t) {
+  const n = i | 0;
+  const a = Math.abs(Math.sin(n * 12.9898 + t * 3.14159) * 43758.5453);
+  const b = Math.abs(Math.sin((n + 1) * 78.233 + t * 2.6179) * 43758.5453);
+  const f1 = a - Math.floor(a);
+  const f2 = b - Math.floor(b);
+  const cycle = 1.2 + f1 * 2.4;
+  const phase = ((t % cycle) + cycle) % cycle / cycle;
+  const dx = (f2 - 0.5) * 6;
+  const dy = phase * (18 + f1 * 24);
+  const alpha = Math.max(0, 1 - phase);
+  return [dx, dy, alpha];
+}
+
+// Visible injury + healing, drawn on Pip itself. No action words are drawn here: they covered
+// lungs/eyes, so the action label lives in the reserved toolbar row under the stage (game.js).
+// Visible injury + healing, drawn on Pip itself from BODY.organs data (no fixed positions:
+// a bigger creature only needs new organ data). V.cuts: organ->[severity,leftOpen 0..1].
+// V.heal: {doing,on,t} t=0..1 progress of the action now running; V.vit: latest health numbers.
+const organXY=k=>{const o=BODY.organs[k];return o.path?organAt(o.path[1][0],o.path[1][1]):organAt(o.at[0],o.at[1])};
+function wounds(){if(!V.showOrgans||V.mode==="none")return;const c=cell(),pulse=.6+.4*Math.sin(clock*5);
+ // cold / low blood: Pip's colour drains toward blue-grey
+ if(V.vit&&(V.vit.warmth<35.5||V.vit.blood<.6)){const[x,y]=mid();ctx.globalAlpha=clamp((35.5-(V.vit.warmth??37))*.12+(.6-(V.vit.blood??1))*.5,0,.45);ctx.fillStyle="#5f7fa8";ctx.beginPath();ctx.arc(x,y,11*c,0,TAU);ctx.fill();ctx.globalAlpha=1}
+ for(const k of ORGANS){const cut=V.cuts&&V.cuts[k];if(!cut)continue;const[sev,left]=cut;if(left<=.02)continue;
+  const[x,y]=organXY(k),grow=1+Math.min(1,V.woundAge/60)*.5,r=Math.max(5,woundRadius(sev,left,c*2.2)*grow);
+  // dark spreading patch where the bite landed
+  ctx.globalAlpha=.55*left;ctx.fillStyle="#2a0612";ctx.beginPath();ctx.arc(x,y,r*1.5,0,TAU);ctx.fill();ctx.globalAlpha=1;
+  // torn edge: jagged red rim, closes as left->0
+  ctx.strokeStyle=`rgba(255,70,90,${.45+.5*left*pulse})`;ctx.lineWidth=2;ctx.beginPath();
+  for(let i=0;i<=12;i++){const a=i/12*TAU,rr=r*(1+.18*Math.sin(i*2.7+sev*9));i?ctx.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr):ctx.moveTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}ctx.stroke();
+  const healing=V.heal&&V.heal.on===k;
+  // bleeding droplets while open; they stop as the action closes it
+  if((k in BODY.bleeds)&&left>.15){const stop=healing?V.heal.t:0;
+   for(let i=0;i<7;i++){const[dx,dy,al]=dropletOffset(i+(k.length*7),clock);
+    ctx.globalAlpha=al*.85*left*(1-stop);ctx.fillStyle=k==="artery"||k==="heart"?"#ff3348":"#a01830";
+    ctx.beginPath();ctx.arc(x+dx,y+dy*.7,Math.max(1.4,2.6*al),0,TAU);ctx.fill()}ctx.globalAlpha=1}
+  // caved lung: dark shrunken patch; bubbles while air leaks
+  if(LUNGS.includes(k)){ctx.globalAlpha=.5*left;ctx.fillStyle="#0a1420";ctx.beginPath();ctx.ellipse(x,y,r*1.1,r*.7,0,0,TAU);ctx.fill();ctx.globalAlpha=1;
+   for(let i=0;i<4;i++){const ph=((clock*.4+i/4)%1);ctx.globalAlpha=(1-ph)*.7*left;ctx.strokeStyle="#cfefff";ctx.lineWidth=1.2;
+    ctx.beginPath();ctx.arc(x+Math.sin(i*3)*r*.5,y-ph*18,2+ph*3,0,TAU);ctx.stroke()}ctx.globalAlpha=1}}}
+function healing(){const h=V.heal;if(!h||V.mode==="none")return;const c=cell(),t=clamp(h.t,0,1);
+ const[x,y]=h.on&&BODY.organs[h.on]?organXY(h.on):mid(),r=Math.max(9,1.5*c);
+ ctx.lineWidth=3;ctx.lineCap="round";
+ if(h.doing==="clamp"){const gap=r*(1.15-.85*t);ctx.strokeStyle="#e8f4ff";for(const s of[-1,1]){ctx.beginPath();ctx.moveTo(x+s*gap,y-r);ctx.lineTo(x+s*gap*.35,y+r);ctx.stroke()}
+  }
+ else if(h.doing==="stitch"||h.doing==="close"){const gap=r*(1-t);ctx.strokeStyle="#ffe9a8";
+  for(let i=-2;i<=2;i++){ctx.beginPath();ctx.moveTo(x-gap,y+i*r/2.4);ctx.lineTo(x+gap,y+i*r/2.4);ctx.stroke()}
+  ctx.strokeStyle="#ff8a9a";for(const s of[-1,1]){ctx.beginPath();ctx.moveTo(x+s*gap,y-r);ctx.lineTo(x+s*gap,y+r);ctx.stroke()}
+  }
+ else if(h.doing==="pack"){ctx.globalAlpha=.25+.7*t;ctx.fillStyle="#f5e6c8";ctx.beginPath();ctx.arc(x,y,r*t+2,0,TAU);ctx.fill();ctx.globalAlpha=1;
+  }
+ else if(h.doing==="patch"){ctx.globalAlpha=.3+.65*t;ctx.fillStyle="#7fd4ff";ctx.beginPath();ctx.ellipse(x,y,r*(0.6+.6*t),r*(0.4+.5*t),0,0,TAU);ctx.fill();ctx.globalAlpha=1;
+  }
+ else if(h.doing==="needle"){for(let i=0;i<6;i++){const ph=((t*1.4+i/6)%1);ctx.globalAlpha=(1-ph)*.9;ctx.strokeStyle="#cfefff";ctx.lineWidth=1.6;
+   ctx.beginPath();ctx.arc(x+Math.sin(i*2.2)*r*.5,y-ph*r*2.2,2.5+ph*4,0,TAU);ctx.stroke()}ctx.globalAlpha=1;
+  }
+ else if(h.doing==="tube"){for(let i=0;i<3;i++){const ph=((clock*.8+i/3)%1);ctx.globalAlpha=1-ph;ctx.strokeStyle="#ffe066";ctx.lineWidth=2.5;
+   ctx.beginPath();ctx.arc(x,y,r*(0.4+ph),0,TAU);ctx.stroke()}ctx.globalAlpha=1;
+  }
+ else if(h.doing==="blood"||h.doing==="warm"){const[mx,my]=mid();ctx.globalAlpha=.4*t;ctx.fillStyle=h.doing==="blood"?"#ff7a6a":"#ffb35c";
+  ctx.beginPath();ctx.arc(mx,my,10*c*(0.5+.5*t),0,TAU);ctx.fill();ctx.globalAlpha=1;
+  }
+ else if(h.doing==="graft"){for(let i=0;i<26;i++){const a=i*2.399,rr=r*Math.sqrt(i/26)*1.25;if(i/26>t)continue;
+   ctx.globalAlpha=.9;ctx.fillStyle=i%3?"#8dffd6":"#dcfff3";ctx.beginPath();ctx.arc(x+Math.cos(a)*rr,y+Math.sin(a)*rr,2.4,0,TAU);ctx.fill()}ctx.globalAlpha=1;
+  }
+ else if(h.doing==="examine"){ctx.strokeStyle="#cfefff";ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(x,y,r*(1.4-.5*t),0,TAU);ctx.stroke();
+  }}
+// Labels are drawn last, on dark pills, at anchors pushed clear of the artery, veins, eyes and book markers.
+// Anchors are [cells ahead, cells to Pip's left] like the organs; they were spread so no two pills touch
+// even on the morning screen, where Pip is smallest (stage 190 px tall, cell about 7.6 px).
+// Nerve sits at 7.6, not 8.2, so its pill clears the stamp band at the top of the stage (see #stamp in page.html).
+const LABELS={"nerve knot":["nerve",7.6,0],"left lung":["L lung",4.6,6.4],"right lung":["R lung",4.6,-6.4],heart:["heart",.9,2.6],liver:["liver",-1,-5.4],gut:["gut",-8.6,0],artery:["artery",-3.6,-1],"left vein":["left vein",-6.4,8.2],"right vein":["right vein",-6.4,-8.2]};
+function organLabels(){if(!V.showOrgans||V.mode==="none")return;const size=clamp(cell()*.85,10.5,12);
+ for(const k of ORGANS){const[t,a,l]=LABELS[k],o=BODY.organs[k],[x,y]=organAt(a,l),[ox,oy]=o.path?organAt(o.path[2][0],o.path[2][1]):organAt(o.at[0],o.at[1]);
+  ctx.globalAlpha=.55*V.fade;ctx.strokeStyle=ORGAN_COLOR[k];ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(ox,oy);ctx.lineTo(x,y);ctx.stroke();ctx.globalAlpha=V.fade;
+  words(t,clamp(x,34,W-34),clamp(y,12,HT-12),size,"#eaffff",700,"center",ORGAN_COLOR[k])}
+ ctx.globalAlpha=1}
+const COLOR={died:"#ff6b78",saved:"#6ff2c4",healed:"#b9ccd2"};
+function mark(x,y,kind,size,alpha=1){ctx.globalAlpha=alpha;ctx.strokeStyle=COLOR[kind];ctx.lineWidth=size/3.2;ctx.lineCap="round";ctx.beginPath();if(kind==="died"){ctx.moveTo(x-size,y-size);ctx.lineTo(x+size,y+size);ctx.moveTo(x+size,y-size);ctx.lineTo(x-size,y+size)}else ctx.arc(x,y,size,0,TAU);ctx.stroke();ctx.globalAlpha=1}
+function marks(){for(const[y,x,kind]of V.past){const p=toScreen([y,x]);mark(p[0],p[1],kind,3,.35)}
+ for(const m of V.marks){const p=toScreen(m.spot);ctx.fillStyle="rgba(2,12,20,.42)";ctx.beginPath();ctx.arc(p[0],p[1],RULES.apart*cell()*.92,0,TAU);ctx.fill();mark(p[0],p[1],m.kind,6)}}
+function aim(){const a=V.aim;if(!a)return;const[x,y]=toScreen(a.spot),r=(a.size+.4)*cell(),color=a.no?"#8fa6ad":a.ask?"#9fe8ff":"#ff8c7a";ctx.strokeStyle=color;ctx.lineWidth=3;ctx.setLineDash(a.no?[4,6]:[]);ctx.beginPath();
+ if(a.ask){ctx.arc(x,y,RULES.near*cell(),0,TAU);ctx.stroke()}else{const n=14,p=calmly?0:clock*.7;for(let i=0;i<=n*2;i++){const q=p+i*Math.PI/n,s=i%2?r:r*.84,u=x+Math.cos(q)*s,v=y+Math.sin(q)*s;i?ctx.lineTo(u,v):ctx.moveTo(u,v)}ctx.stroke()}ctx.setLineDash([]);
+}  // bite size/fill % is text in the card and toolbar now, not drawn over organ labels
+function words(t,x,y,size,color,weight=700,align="center",pill=null){ctx.font=`${weight} ${size}px system-ui,sans-serif`;ctx.textAlign=align;ctx.textBaseline="middle";
+ if(pill){const mk=t+size,w=((words.cache&&words.cache.get(mk))||((words.cache=words.cache||new Map()).set(mk,(ctx.measureText(t)||{}).width||t.length*size*.62),words.cache.get(mk)))+13,h=size+7;ctx.fillStyle="rgba(2,12,20,.85)";ctx.fillRect(x-w/2,y-h/2,w,h);ctx.strokeStyle=pill;ctx.lineWidth=1.2;ctx.strokeRect(x-w/2,y-h/2,w,h)}
+ else{ctx.lineWidth=4;ctx.lineJoin="round";ctx.strokeStyle="rgba(2,10,16,.85)";ctx.strokeText(t,x,y)}
+ ctx.fillStyle=color;ctx.fillText(t,x,y)}
+// copies racing: up to 4 big ones with their page's name, or a dozen small ones
+function panels(){const p=V.panels,n=p.items.length,cols=n>6?4:n>1?2:1,rows=Math.ceil(n/cols),top=n>6?34:30,gap=5,w=(W-gap*(cols+1))/cols,h=(HT-top-gap*(rows+1))/rows,s=Math.min(w,h)/(n>6?25:26);words(p.title,W/2,17,15,"#eadcff");
+ p.items.forEach((it,i)=>{const x=gap+(i%cols)*(w+gap),y=top+gap+(i/cols|0)*(h+gap),c=p.race.c[i],over=it.verdict!=null;ctx.fillStyle=over?it.verdict?"rgba(16,70,58,.75)":"rgba(48,8,18,.75)":"rgba(36,20,72,.75)";ctx.fillRect(x,y,w,h);ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
+  if(c.mass>.03&&(c.live||over&&it.verdict)){const m=clamp(Math.abs(c.mass-1)*1.6-.1,0,1),off=light(c.a,panelC,at(c.a,c.mass),over&&it.verdict?"ok":"copy",over&&it.verdict?0:m);paint(panelC,off,x+w/2,y+h/2,s);if(n<7&&c.mass>.35&&c.mass<1.6)eyes(x+w/2,y+h/2,s,VEL,over&&it.verdict?"calm":"hurt")}
+  ctx.restore();ctx.strokeStyle=over?it.verdict?"#6ff2c4":"#ff6b78":"rgba(200,170,255,.5)";ctx.lineWidth=over?2.5:1;ctx.strokeRect(x,y,w,h);if(over)mark(x+w-14,y+14,it.verdict?"saved":"died",n>6?5:7);if(it.name)words(it.name,x+w/2,y+h-13,13,"#f3eaff")})}
+function sparks(){for(const r of rings){ctx.strokeStyle=r.color;ctx.globalAlpha=clamp(1-r.t/r.life,0,1);ctx.lineWidth=5*(1-r.t/r.life)+1;ctx.beginPath();ctx.arc(r.x,r.y,8+r.t/r.life*r.size,0,TAU);ctx.stroke()}
+ for(const b of bits){ctx.globalAlpha=clamp(1-b.t/b.life,0,1);ctx.fillStyle=b.color;ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,TAU);ctx.fill()}ctx.globalAlpha=1;
+ if(flash&&!calmly){ctx.globalAlpha=clamp(flash.t/flash.life,0,1)*flash.a;ctx.fillStyle=flash.color;ctx.fillRect(0,0,W,HT);ctx.globalAlpha=1}}
+function draw(){const j=calmly?0:shake*9;SX=(Math.random()-.5)*j;SY=(Math.random()-.5)*j;upright();ctx.globalAlpha=1;water();if(V.panels)panels();else{creature();organs();wounds();healing();if(V.showmap){marks();lamps()}aim();organLabels()}sparks()}
+// moving the picture on
+function advance(n){for(let i=0;i<n;i++){const b=V.com;ZERO.fill(0);pair(V.field,ZERO);V.mass=sum(V.field)/MASS;if(V.mass<.02){V.mass=0;return}V.com=com(V.field);const d=[wrap(V.com[0]-b[0]),wrap(V.com[1]-b[1])],m=Math.hypot(d[0],d[1]);V.drift+=Math.min(m,1.5);
+  if(m>.02&&m<1.5&&Math.abs(V.mass-1)<.2){V.head=[mix(V.head[0],d[0]/m,.12),mix(V.head[1],d[1]/m,.12)];const q=Math.hypot(V.head[0],V.head[1])||1;V.head=[V.head[0]/q,V.head[1]/q]}}}
+function ring(x,y,color,size=90,life=.8){rings.push({x,y,color,size,life,t:0})}
+function burst(n,color,speed,[x,y]){for(let i=0;i<n;i++){const a=Math.random()*TAU,s=speed*(.3+Math.random());bits.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-20,r:1.5+Math.random()*2.5,t:0,life:.9+Math.random()*1.3,color})}}
+function settle(dt){clock+=dt;if(V.cuts&&Object.keys(V.cuts).length)V.woundAge+=dt;else V.woundAge=0;if(V.heal&&!V.heal.hold)V.heal.t=Math.min(1,V.heal.t+dt/(V.heal.dur||2.6));shake=Math.max(0,shake-dt*2.2);if(flash&&(flash.t-=dt)<=0)flash=null;if(V.chunk&&(V.chunk.t+=dt)>1.4)V.chunk=null;for(const r of rings)r.t+=dt;rings=rings.filter(r=>r.t<r.life);for(const b of bits){b.t+=dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.vy+=14*dt}bits=bits.filter(b=>b.t<b.life);if(V.fade<1)V.fade=Math.min(1,V.fade+dt*1.6);{const k=Math.exp(-dt*5);V.slip=[V.slip[0]*k,V.slip[1]*k];V.eye=[mod(V.com[0]+V.slip[0],N),mod(V.com[1]+V.slip[1],N)]}
+ if(V.mode==="hold"){V.beat=(V.beat||0)+dt*1.9;if((V.beat|0)!==V.lastBeat){V.lastBeat=V.beat|0;Sound.beep(880)}}}
+const Sound=(()=>{let ac=null,on=true;try{if(window.AudioContext||window.webkitAudioContext)ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}const tone=(f,t,v=.05,type="sine",to=f)=>{if(!on||!ac)return;const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime;o.type=type;o.frequency.setValueAtTime(f,n);o.frequency.exponentialRampToValueAtTime(Math.max(20,to),n+t);g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.0001,n+t);o.connect(g);g.connect(ac.destination);o.start(n);o.stop(n+t)};
+ return{wake(){try{if(!ac&&(window.AudioContext||window.webkitAudioContext))ac=new(window.AudioContext||window.webkitAudioContext)();if(ac&&ac.resume)ac.resume()}catch(e){}},set(x){on=x},get on(){return on},beep:f=>tone(f,.09,.03),bite:()=>{tone(900,.22,.12,"sawtooth",90);tone(130,.4,.14,"square",38)},page:()=>tone(420,.12,.04,"triangle",560),work:()=>tone(240,.5,.06,"triangle",620),kill:()=>{tone(440,1.5,.07);tone(110,.7,.1,"square",40)},save:()=>[523,659,784].forEach((f,i)=>setTimeout(()=>tone(f,.3,.05,"triangle"),i*100))}})();
+// The night: aim, bite, the bag opens, sometimes the doctor operates, then dawn. The page shows what the server says; the physics on screen are real runs.
+let S=null,P="boot",big=false,waits=[],turn=0;
+const text=(id,s)=>{const e=$(id);e.textContent=s||"";e.hidden=!s};
+const pause=s=>new Promise(f=>waits.push({t:s,f})),pct=x=>`${Math.round(x*100)}%`,plural=(n,a,b=a+"s")=>`${n} ${n===1?a:b}`,cap=s=>s?s[0].toUpperCase()+s.slice(1):s;
+const PLACE={middle:"the middle",nose:"the nose",tail:"the tail","left side":"the left side","right side":"the right side","front left":"the front left","front right":"the front right","back left":"the back left","back right":"the back right"};
+const short=m=>{const t=String(m||"").split("/").pop().replace(/:free$/,"");return t.length>3&&t!=="free"?t:String(m||"a model")};
+// every line of the doctor's says how it came about; nothing else on the page may speak for it
+const chip=w=>w.state==="awake"?`AI surgeon answered just now · ${short(w.model)}, ${w.seconds} s`:w.state==="asleep"?w.by==="standing protocol"?"Simple fixed rules (no AI)":w.by==="starter sheet"?"Starting recipes, written by plain code (no AI)":`AI surgeon's earlier notes · ${w.for_you?"chosen for you":"from"} ${w.when}, ${short(w.by)}`:w.state==="froze"?`AI surgeon did not answer in time · ${w.seconds} s`:"Simple fixed rules (no AI)";
+function who(w){const e=$("chip");e.hidden=!w;if(w){e.className=w.state;e.textContent=chip(w);agent.who=w;agentView()}}
+// The agent on screen: where it runs, which connector, awake or asleep, what it just did.
+// Only what is true: the preview has no Sprite, connector or model, and says so.
+let agent={status:null,who:null,last:""},fileInfo=null;
+function agentHead(){if(!API.live)return"Agent asleep · fixed rules (no AI)";
+ const w=agent.who,st=agent.status;
+ if(w&&w.state==="awake")return`Agent awake · AI surgeon answered just now · ${short(w.model)}`;
+ if(w&&w.state==="froze")return"Agent did not answer in time · fixed rules took over";
+ if(st&&st.connected===false)return"Agent asleep · no model connected · earlier notes / fixed rules";
+ if(st&&st.awake)return"Agent awake · the AI doctor can be asked right now";
+ if(st)return"Agent asleep · no free questions left today · earlier notes / fixed rules";
+ return"Agent: checking the Sprite…"}
+function agentView(){const h=$("agenthead"),b=$("agentbody"),l=$("agentlast");if(!h)return;h.textContent=agentHead();
+ l.textContent=agent.last?`Last: ${agent.last}`:API.live?"Nothing yet this visit.":"Fixed rules have not acted yet this visit.";
+ if(!API.live){b.textContent="No AI is running in this preview: no Sprite, no connector, no model — fixed rules on this device play the surgeon. Live, Dr. Maybe runs on a private Fly Sprite (code-blue), reaches free models through the Fly Sprites OpenRouter connector, and falls back to these fixed rules if it does not answer in time.";return}
+ const st=agent.status,conn=(st&&st.connector)||"Fly Sprites OpenRouter connector",sprite=(st&&st.sprite)||"code-blue",
+  models=st&&st.models&&st.models.length?` Configured free models: ${st.models.map(short).join(", ")}.`:"",
+  awake=!st?" Checking whether the AI doctor can be asked…":st.connected===false?" No model is connected right now, so earlier notes or simple fixed rules act.":st.awake?` The AI doctor is awake: it can be asked right now (${st.left} free questions left today).`:" The AI doctor is asleep: no free questions are left today, so earlier notes or simple fixed rules act.";
+ b.textContent=`How this uses a Sprite + connector: Dr. Maybe runs on a private Fly Sprite (${sprite}); the Sprite reaches free models through the ${conn}.${models} Plain code there runs Pip's rules and the fixed-rules fallback — the model only chooses orders, recipes and words.${awake}`}
+function setActionLabel(t){const e=$("actionlabel");if(e)e.textContent=t||""}
+const whoShort=w=>!w?"":w.state==="awake"?`AI surgeon (${short(w.model)})`:w.state==="froze"?"fixed rules (AI did not answer)":w.state==="standin"?"fixed rules":"earlier notes";
+// short surgery action label for the reserved toolbar row (never drawn over Pip's organs)
+const ACTION_SHORT={examine:"Looking inside Pip",clamp:"Pinching the vessel shut",stitch:"Drawing the torn edge closed",pack:"Packing fills the wound",needle:"Needle lets the trapped air out",patch:"Sealing the lung",tube:"Tube breathes for Pip",blood:"New blood: colour comes back",warm:"Warming Pip up",graft:"New skin regrows over the hole",close:"Closing Pip up"};
+function say(head,line="",w=null){text("head",head);text("say",line);who(w)}
+function stamp(s,kind=""){const e=$("stamp");e.className="";e.textContent=s;if(s){void e.offsetWidth;e.className="on "+kind;const mine=++stamp.n;pause(1.7).then(()=>{if(stamp.n===mine)e.className=""})}}stamp.n=0;
+function button(id,label,f,off=false){const b=$(id);b.hidden=!label;b.textContent=label||"";b.disabled=off;b.onclick=label?()=>{if(!b.disabled)f()}:null}
+const DOC=API.live?"Dr. Maybe (the AI surgeon)":"The surgeon (simple fixed rules, no AI)";
+
+// Plain words everywhere: repair recipe = page, what the surgeon knows = book,
+// recipes brought tonight = bag, surgery supplies = tray, simple fixed rules = standing
+// protocol / stand-in, new skin = graft. Model-written text is labelled as the AI's own words.
+const plain=t=>String(t||"")
+ .replace(/the stand-in runs the standing protocol: plain code, not the AI/gi,"simple fixed rules (no AI) operate")
+ .replace(/the standing protocol takes over: plain code, not the AI/gi,"simple fixed rules (no AI) take over")
+ .replace(/the standing protocol operates: plain code, not the AI/gi,"simple fixed rules (no AI) operate")
+ .replace(/packed (\d+) pages for you/gi,"chose $1 repair recipes for you")
+ .replace(/wrote page/gi,"wrote repair recipe").replace(/a new page/gi,"a new repair recipe")
+ .replace(/tore out page/gi,"threw away repair recipe")
+ .replace(/rehearsed a graft/gi,"tried growing new skin").replace(/and tore out/gi,"and threw away")
+ .replace(/standing protocol/gi,"simple fixed rules (no AI)")
+ .replace(/stand-in/gi,"simple fixed rules (no AI)")
+ .replace(/grafts a page over the hole/gi,"grows new skin over the hole")
+ .replace(/graft/gi,"new skin")
+ .replace(/hidden pages/gi,"hidden repair recipes").replace(/hidden page/gi,"hidden repair recipe")
+ .replace(/pages of surgery/gi,"repair recipes").replace(/pages it writes/gi,"repair recipes it writes")
+ .replace(/starting book/gi,"starting set of repair recipes")
+ .replace(/its book/gi,"what it knows").replace(/the book the model keeps/gi,"what the AI surgeon knows")
+ .replace(/starter sheet/gi,"starting recipe, written by plain code")
+ .replace(/its bag/gi,"the recipes it brought tonight").replace(/the bag/gi,"the recipes it brought tonight")
+ .replace(/\bbag\b/gi,"recipes it brought tonight")
+ .replace(/tonight's tray/gi,"tonight's surgery supplies").replace(/\btray\b/gi,"surgery supplies")
+ .replace(/\bpages\b/gi,"repair recipes").replace(/\bpage\b/gi,"repair recipe")
+ .replace(/\bbook\b/gi,"what the surgeon knows")
+ .replace(/vitals/gi,"health numbers").replace(/theatre/gi,"surgery");
+const aiWords=t=>t?`AI surgeon's own words: “${plain(t)}”`:"";
+// Recipe names read kind-first: "Skin patch, middle" (was "Middle new skin"), "Patch, back right".
+function recipeName(title){const t=String(title||"").trim();
+ const m=t.match(/^(.+?)\s+(graft|patch)(\s+\d+)?$/i);
+ if(m)return`${m[2].toLowerCase()==="graft"?"Skin patch":"Patch"}, ${m[1].toLowerCase()}${m[3]||""}`;
+ const old=t.match(/^(.+?),\s*night\s+\d+$/i);if(old)return`Skin patch, ${old[1].toLowerCase()}`;
+ return cap(plain(t).replace(/new skin/gi,"skin patch"))}
+// One plain line per surgeon action: what it did and why it mattered.
+
+// Written by free model kilo/nvidia/nemotron-3.5-super-vl:free via free_tier_router.py,
+// harness-verified, then edited here for tube/needle/blood facts and plain why-text.
+function actionLine(act,on,ok,why){
+ if(!ok)return `That did nothing${on?" to the "+on:""}${why?": "+plain(why).replace(/\.$/,""):""}.`;
+ const target=on?"the "+on:"Pip";
+ const templates={
+  examine:"Looked inside Pip: now the surgeon can see what is cut.",
+  clamp:`Clamped ${target}: the spurting stops.`,
+  stitch:`Stitched ${target}: the torn edge is drawn closed.`,
+  pack:`Packed ${target}: the packing fills the wound and slows the bleeding.`,
+  needle:`Put a needle into ${target}: the trapped air escapes, so the heart is no longer squeezed.`,
+  patch:`Patched ${target}: the hole is sealed and the lung can rise again.`,
+  tube:"Put a breathing tube in: it breathes for Pip while the nerve knot is cut.",
+  blood:"Gave Pip blood: its colour comes back and its heart has more to pump.",
+  warm:"Warmed Pip up: warm blood clots again, so small leaks can seal.",
+  graft:"Laid new skin over the hole: it regrows and closes Pip up.",
+  close:"Closed Pip up: the surgery opening is shut."};
+ return templates[act]||"The surgeon did something."}
+
+
+const idle=()=>{button("go");button("alt")};
+let typing=[];
+function clearLog(){typing=[];$("log").textContent="";$("log").hidden=true}
+function line(l){if(l.v)vitalsView(l.v);if(l.kit)trayView(l.kit);if(l.who){agent.who=l.who}
+ if(l.tool==="order"&&l.do){V.heal={doing:l.do,on:l.on,t:0,dur:2.6};Sound.work();const done=actionLine(l.do,l.on,l.ok,l.why||"");text("head",done);text("say","Tap Pip to pause, or skip to the result.");setActionLabel((ACTION_SHORT[l.do]||done)+(l.on?` — ${l.on}`:"")+` · ${whoShort(l.who)}`);agent.last=done;agentView();return Promise.resolve()}
+ const li=document.createElement("li"),i=document.createElement("i"),t=document.createElement("span");li.className=l.who.state;i.textContent=l.who.state==="standin"?"Fixed rules":l.who.state==="awake"?`AI surgeon ${l.who.seconds} s`:l.who.state==="froze"?"AI did not answer":"AI's earlier notes";const full=l.tool==="say"?aiWords(l.text):plain(l.text);if(!full)return Promise.resolve();agent.last=full.length>110?full.slice(0,107)+"…":full;agentView();
+ li.append(i,t);const o=$("log");o.hidden=false;o.append(li);while(o.children.length>(P==="dawn"?8:3))o.children[0].remove();return new Promise(done=>typing.push({t,full,n:0,done}))}
+
+// ---- what is known tonight ----
+const bites=()=>S&&S.bites?S.bites:[];
+function lampsOf(){const deadly=bites().filter(b=>b.result!=="healed"),up=new Set((S.bag||[]).filter(p=>!p.down).map(p=>p.id));
+ V.lamps=(S.shelf||[]).map(p=>({id:p.id,title:p.title,at:p.at,is:up.has(p.id)?"up":S.over||deadly.some(b=>reaches(p.at,b.spot))?"out":"may"}))}
+function meters(){const won=kills(bites()),full=eaten(bites())/RULES.cap;[...$("kills").children].forEach((li,i)=>li.className=i<won?"hit":"");$("kills").setAttribute("aria-label",`Your kills: ${won} of ${RULES.kills}`);$("full").style.width=pct(Math.min(1,full));$("fullpct").textContent=`${pct(Math.min(1,full))} full`;
+ const a=V.aim&&!V.aim.ask&&!V.aim.no?fill(V.aim.frac)/RULES.cap:0;$("plan").style.width=pct(Math.min(1-Math.min(1,full),a));$("gut").setAttribute("aria-label",`Your stomach ${pct(Math.min(1,full))} full`);$("meters").hidden=!S||!S.night;const k=S&&(S.kit||{}),left=SUPPLIES.reduce((a,x)=>a+(k[x]||0),0);$("op").textContent=S&&S.night?`Supplies: ${left}`:"";$("op").className=left?"":"off"}
+function bagView(){const o=$("bag");o.textContent="";o.hidden=!S||!S.bag;if(!S||!S.bag)return;for(const p of S.bag){const li=document.createElement("li"),b=document.createElement("b");if(p.down){li.className="down";b.textContent="?";const s=document.createElement("span");s.textContent="hidden repair recipe";li.setAttribute("aria-label","A hidden repair recipe the surgeon brought tonight, face down");li.title="A repair recipe the surgeon brought tonight. You cannot see it until your bite reaches it.";li.onclick=()=>say("Hidden repair recipe","The surgeon brought this repair recipe tonight. It stays hidden until a bite reaches the place it can fix.");li.append(b,s)}
+  else{const got=bites().concat(S.frozen?[S.frozen]:[]).flatMap(x=>x.tried.filter(t=>t[0]===p.id)),ok=got.filter(t=>t[1]).length,s=document.createElement("span");li.className=ok||!got.length?"up":"up no";b.textContent=recipeName(p.title);li.title="A repair recipe the surgeon brought tonight.";li.onclick=()=>say("Repair recipe: "+recipeName(p.title),"This is one repair recipe the surgeon brought tonight. It can only fix bites near where it sits on Pip.");s.textContent=got.length?ok?`saved Pip${ok>1?` ${ok} times`:""}`:"failed":"was not reached";li.append(b,s)}o.append(li)}}
+const SUPPLIES=["clamp","thread","pack","needle","patch","tube","blood","graft"];
+const SUPPLY_WORD={clamp:"clamps (pinch a vessel shut)",thread:"thread (stitch cuts closed)",pack:"packs (fill a wound)",needle:"needles (let trapped air out of a lung)",patch:"patches (seal a lung)",tube:"tubes (breathe for Pip)",blood:"blood (replace what Pip lost)",graft:"new skin (regrow over the hole)"};
+const SUPPLY_SHORT={clamp:"clamp",thread:"thread",pack:"pack",needle:"needle",patch:"patch",tube:"tube",blood:"blood",graft:"new skin"};
+// the extra supplies in plain words: what was added to tonight's tray, and who chose it
+function extraWords(extra,by){const n={};for(const x of extra)n[x]=(n[x]||0)+1;const what=Object.entries(n).map(([k,c])=>`+${c} ${SUPPLY_SHORT[k]||k}`).join(", ");
+ return `${what} (${by==="model"?"chosen by the AI surgeon":"counted from past bites, no AI"})`}
+function trayView(kit){const o=$("tray");if(!kit){o.hidden=true;return}o.hidden=false;o.textContent="";if(S)S.kit=kit;const leftAll=SUPPLIES.reduce((a,x)=>a+(kit[x]||0),0);$("op").textContent=`Supplies: ${leftAll}`;$("op").className=leftAll?"":"off";const b=document.createElement("b");b.textContent="Supplies left:";o.append(b);
+ for(const k of SUPPLIES){if(!(k in kit))continue;const sp=document.createElement("span"),left=kit[k],had=S&&S.tray?S.tray[k]:left;sp.textContent=`${SUPPLY_SHORT[k]} ${left}`;sp.title=SUPPLY_WORD[k]+`: ${left}${had!=null?` of ${had}`:""} left tonight. Tap a supply to hear what it does.`;sp.onclick=()=>explain("Surgery supply: "+SUPPLY_SHORT[k],SUPPLY_WORD[k]+`. ${left} left tonight. When it runs out, that fix cannot be used again tonight.`);if(!left)sp.className="spent";o.append(sp)}
+ if(S&&S.extra&&S.extra.length){const sp=document.createElement("span");sp.className="extra";sp.textContent=`Extra: ${extraWords(S.extra,S.extra_by).replace("counted from past bites","counted")}.`;sp.title="Extra surgery supplies brought tonight, and who chose them.";o.append(sp)}}
+const HEALTH_WORD={"seconds since bite":"How long Pip has been bleeding since your bite. Pip must still be alive 5 minutes after the bite for the surgeon to win.",
+"pulse (can mislead)":"Heartbeats a minute. It rises as Pip loses blood, then falls near the end, so it can mislead.",
+"blood pressure":"How hard Pip's heart is pushing blood around. Low means Pip is fading.",
+"breaths a minute":"How often Pip breathes. A cut nerve knot makes long gaps between breaths.",
+oxygen:"How much air Pip is getting. A torn lung lets air leak into the chest and squeeze the heart.",
+"body warmth":"Pip's temperature. Cold blood stops clotting, so small leaks keep bleeding.",
+"blood left":"How much blood Pip still has. Below about 40% Pip dies."};
+let vitalsOpen=false;
+function vitalsView(v){const o=$("vitals");
+ // no placeholder: health numbers only exist during surgery, so the row hides outside it
+ if(!v){o.textContent="";o.hidden=true;V.vit=null;return}
+ o.hidden=false;o.textContent="";V.cuts=v.cuts||{};V.vit=v;
+ // only the few numbers that decide life or death stay up; the rest are one tap away
+ const main=[["blood",Math.round(v.blood*100)+"%",v.blood<.55,"blood left"],["oxygen",v.oxygen+"%",v.oxygen<60,"oxygen"],["warmth",v.warmth+"°",v.warmth<35,"body warmth"]];
+ const rest=[["seconds since bite",v.seconds+"s",false,"seconds since bite"],["pulse (can mislead)",v.pulse,false,"pulse (can mislead)"],["blood pressure",v.pressure,v.pressure<45,"blood pressure"],["breaths a minute",v.breaths,false,"breaths a minute"]];
+ const chip=([k,val,bad,word])=>{const sp=document.createElement("span");sp.textContent=`${k} ${val}`;sp.title="Tap to hear what this number means.";sp.onclick=()=>explain("Health number: "+word,HEALTH_WORD[word]||"");if(bad)sp.className="bad";o.append(sp)};
+ main.forEach(chip);
+ const more=document.createElement("button");more.textContent=vitalsOpen?"Fewer":"More numbers";more.setAttribute("aria-expanded",String(vitalsOpen));
+ more.onclick=()=>{vitalsOpen=!vitalsOpen;if(V.vit)vitalsView(V.vit)};o.append(more);
+ if(vitalsOpen)rest.forEach(chip);
+ const cuts=Object.entries(v.cuts||{});
+ if(cuts.length){const sp=document.createElement("span");sp.className="cuts";
+  sp.textContent="Injured: "+cuts.map(([k,c])=>`${k} ${c[1]<=.15?"fixed":c[1]<1?"part-fixed":"open"}`).join(", ")+(v.skin?", skin torn":"");o.append(sp)}}
+function explain(head,lineText){if(P==="busy"){text("say",lineText)}else say(head,lineText)}
+function board(){V.marks=bites().map(b=>({spot:b.spot,kind:b.result}));V.past=S&&S.past||[];if(S&&S.shelf)lampsOf();else V.lamps=[];meters();bagView();trayView(S&&S.kit);if(!(S&&S.theatre))vitalsView(null),V.cuts=(S&&S.bites&&S.bites.length)?Object.fromEntries(Object.entries(S.bites[S.bites.length-1].cuts||{}).map(([k,v])=>[k,[v,1]])):{};$("night").textContent=S&&S.night?`Night ${S.night} of run`:"Code Blue";runNotice=unwinnable();$("best").textContent=S&&S.best?`Best run: ${plural(S.best,"night")}`:""}
+
+// This run can't be won: not enough stomach room for the kills still needed (every bite fills
+// at least RULES.floor, and only the last kill may overflow), or not enough places left far
+// enough apart for that many more bites. Display only; the night still plays out.
+let runNotice="",noticeKey="";
+function unwinnable(){if(!S||!S.night||S.over)return"";const need=RULES.kills-kills(bites());if(need<=0)return"";
+ const key=S.id+":"+bites().map(b=>b.spot.join(",")).join(";");if(key===noticeKey)return runNotice;noticeKey=key;
+ const room=RULES.cap-eaten(bites());
+ if(room<=(need-1)*RULES.floor+1e-9)return`This run can't be won: you need ${plural(need,"more kill")}, but only ${pct(Math.max(0,room)/RULES.cap)} stomach room is left and every bite fills at least ${pct(RULES.floor/RULES.cap)}. Bite for pride, or finish the night to start a new run.`;
+ const ok=SPOTS.filter(q=>!mayBite(S.night,bites(),q,false)),chosen=[];
+ const search=i=>{if(chosen.length===need)return true;for(let j=i;j<ok.length;j++){if(chosen.every(q=>far(q,ok[j])>=RULES.apart)){chosen.push(ok[j]);if(search(j+1))return true;chosen.pop()}}return false};
+ if(!search(0))return`This run can't be won: there are not ${need} places left far enough apart for ${plural(need,"more bite")}. Finish the night to start a new run.`;
+ return""}
+// Pip does not grow back whole: mended organs stay scarred tonight (a third of the harm),
+// and blood/warmth/acid only partly come back between bites.
+function pipState(){const pip=S&&S.pip||{},mended=pip.mended||[];
+ const whole=!mended.length&&(pip.blood==null||pip.blood>=.999)&&(pip.warm==null||pip.warm>=36.9)&&(pip.acid==null||pip.acid<=.001);
+ const line=mended.length?` Scarred tonight: ${mended.join(", ")} — biting there again does about a third of the harm. Blood ${pct(pip.blood??1)} and warmth ${(pip.warm??37).toFixed(1)}° only partly came back.`
+  :whole?"":` Its blood (${pct(pip.blood??1)}) and warmth (${(pip.warm??37).toFixed(1)}°) only partly came back.`;
+ return{whole,mended,line}}
+
+// ---- choosing ----
+function swim(fresh){V.panels=null;V.mode="swim";V.field=Float64Array.from(H);V.heal=null;V.vit=null;V.com=[...C];V.eye=[...C];V.slip=[0,0];V.mass=1;V.head=[...VEL];V.look="ok";V.eyes="calm";V.dim=0;V.chunk=null;if(fresh)V.fade=0}
+function title(){P="title";S=null;swim();V.aim=null;V.showmap=false;$("app").className="title";$("meters").hidden=$("bag").hidden=$("tray").hidden=$("vitals").hidden=true;V.cuts={};clearLog();setActionLabel("Tap Pip to aim — then Bite here");agentView();
+ say("You are the villain","You hunt Pip. The AI surgeon tries to undo your damage. Tap Pip to aim, then press Bite here. Get 3 kills before your stomach fills; losing resets your run to Night 1, but the surgeon remembers you.");
+ button("go","Tap Pip to aim",null,true);button("alt")}
+function aiming(head,line,w){P="aim";V.showmap=true;V.aim=null;V.cuts={};V.heal=null;V.vit=null;$("app").className="";board();setActionLabel(runNotice?"This run can't be won — see below":"Tap Pip to aim — then Bite here");say(head,line+(runNotice?" "+runNotice:""),w);buttons()}
+function buttons(){const a=V.aim;meters();if(P==="dusk")return ask();const can=S.night>=RULES.big_from&&!bites().some(b=>b.big);
+ button("go",!a?"Tap Pip to aim":a.no?"Pick another place":"Bite here",()=>bite(a.spot),!a||!!a.no);
+ button("alt",can?big?"Big bite: on":"Big bite: off":"",()=>{big=!big;if(V.aim)point(V.aim.spot);buttons()});$("alt").setAttribute("aria-pressed",String(big))}
+const near=s=>{let best=null,d=1e9;for(const q of SPOTS){const e=(q[0]-s[0])**2+(q[1]-s[1])**2;if(e<d){d=e;best=q}}return d<9?best:null};
+// what a bite there does, worst first, one short line while aiming
+const ORGAN_FX=[["artery","opens its artery (fastest bleed)"],["heart","opens its heart (fast bleed, weaker pumping)"],["nerve knot","cuts its nerve knot (breathing slows)"],["left lung","opens a lung (air squeezes its heart)"],["right lung","opens a lung (air squeezes its heart)"],["liver","opens its liver (steady bleeding)"],["gut","opens its gut (acid in its blood)"],["left vein","opens a vein (slow bleed, can clot)"],["right vein","opens a vein (slow bleed, can clot)"]];
+function point(spot){const size=big?RULES.big:RULES.size,frac=FRAC(spot,size),no=mayBite(S.night,bites(),spot,big);V.aim={spot,size,frac,no,text:no?"":`+${pct(fill(frac)/RULES.cap)}`};
+ const here=V.lamps.filter(l=>reaches(l.at,spot)),up=here.filter(l=>l.is==="up"),may=here.filter(l=>l.is==="may"),left=(S.bag||[]).filter(p=>p.down).length;
+ const under=Object.keys(hits(spot,size)),fx=ORGAN_FX.find(([k])=>under.includes(k));
+ const biteLine=fx?` It ${fx[1]}${under.length>1?`, also cuts ${under.filter(k=>k!==fx[0]).join(", ")}`:""}.`:" Nothing vital under it, only skin and glow.";
+ const sizeLine=` ${big?"Big":"Normal"} bite (${size}-cell radius): removes ~${pct(frac)} of Pip, fills you +${pct(fill(frac)/RULES.cap)}. ${big?"Your one big bite tonight — cuts more, fills you much faster.":"Bigger bites cut more but fill you faster"+(S.night>=RULES.big_from?"; big bite is once a night.":`; big bite unlocks night ${RULES.big_from}.`)}`;
+ setActionLabel(no?"Pick another place":`${big?"Big":"Normal"} bite aimed: ${PLACE[zone(spot)]}`);
+ if(no)say(no.replace(/\.$/,""),"Pick a place further from tonight's bites."+sizeLine+(runNotice?" "+runNotice:""));
+ else say(cap(PLACE[zone(spot)]),(up.length?`It brought “${recipeName(up[0].title)}”, which can fix a bite here.`:!may.length?left||!S.bag.length?"No recipe it knows reaches here.":"Nothing it carries reaches here.":!left?"All its recipes are face up; none reaches here.":`${plural(may.length,"recipe")} it knows ${may.length===1?"reaches":"reach"} here${may.length<=2?`: ${may.map(l=>recipeName(l.title)).join(", ")}`:""}; ${plural(left,"hidden recipe")} tonight.`)+biteLine+sizeLine+(runNotice?" "+runNotice:""))}
+const FRAC=(()=>{const m=new Map();return(s,z)=>{const k=s+":"+z;if(!m.has(k))m.set(k,biteOf(s,z).frac);return m.get(k)}})();
+function tap(px,py){Sound.wake();const s=near(toSpot(px,py));if(!s||V.panels)return;
+ if(P==="title")return void open_(s);   // first tap only aims; Bite here (fixed below) is the bite
+ if(P==="aim"){point(s);Sound.page();buttons()}   // tapping the same place again re-aims, never bites
+ else if(P==="dusk"){V.aim={spot:s,size:RULES.near,ask:true,text:zone(s)};Sound.page();ask()}}
+
+// ---- a bite ----
+function hit(spot,size){const b=biteOf(spot,size),gone=H.map((v,i)=>v-b.body[i]),d=toScreen(spot),[mx,my]=mid();swim();V.showmap=false;V.aim=null;const off=light(gone,chunkC,C,"ok");V.chunk={t:0,off,ang:Math.hypot(d[0]-mx,d[1]-my)<8?-Math.PI/2:Math.atan2(d[1]-my,d[0]-mx)};V.field=b.body;V.mass=1-b.frac;V.mode="hold";V.eyes="wide";V.dim=1;shake=1;flash={t:.4,life:.4,color:"#ff5468",a:.7};Sound.bite();burst(30,"#ff9a8a",80,d);ring(d[0],d[1],"#ff9a8a",90,.6);return b}
+async function bite(spot){const mine=++turn,first=!S||!S.bites||!S.bites.length,size=big?RULES.big:RULES.size,isBig=big;setActionLabel("Bite taken — time freezes");P="busy";big=false;$("app").className="";idle();clearLog();stamp("");const b=hit(spot,size);say("Crunch.",`${pct(b.frac)} of Pip is gone. Time freezes.`);
+ // let the crunch paint before any night/bite/rehearsal work queues behind it
+ await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));if(mine!==turn)return;
+ const beat=pause(.9);if(!S||!S.night||S.over){const v=await API.night();if(v.error||v.packing)return lost(v.error);S=v;board()}
+ const r=await API.bite(S.id,spot,isBig);if(mine!==turn)return;if(r.error)return lost(r.error);await beat;S=r;await unfold(first)}
+async function lost(why){V.panels=null;const r=await API.look();if(r&&!r.error&&r.night){S=r;return resume(why)}title();say("Pip slips away",why||"")}
+function resume(why){board();if(S.theatre==="open"||S.frozen){hit(S.frozen.spot,S.frozen.big?RULES.big:RULES.size);P="busy";idle();return unfold(false,true)}if(S.over)return S.dawn==="asked"?dusk():dawn();swim();aiming(why||"Pip is still swimming",`Night ${S.night} goes on where you left it.`,S.who)}
+const look=f=>{V.com=com(f);V.eye=[...C];V.slip=[wrap(C[0]-V.com[0]),wrap(C[1]-V.com[1])]};     // the picture must not jump when the body is suddenly lighter on one side
+const lastBite=()=>S.frozen||S.bites[S.bites.length-1],pageOf=id=>S.bag.find(p=>p.id===id);
+function heal(spot,s){V.panels=null;V.look="ok";const body=biteOf(spot,lastBite().big?RULES.big:RULES.size).body;V.field=s?operate(body,spot,s):body;look(V.field);V.mode="run";V.rate=70;V.eyes="hurt";V.dim=0;V.mass=sum(V.field)/MASS;Sound.save();const[x,y]=mid();ring(x,y,"#6ff2c4",150,1);pause(1.6).then(()=>{if(V.mode==="run")V.eyes="calm"})}
+async function race(title,items,bodies,dur){return new Promise(done=>{V.look="copy";V.panels={title,items:items.map(i=>({...i,verdict:null})),race:new Race(bodies),t:0,dur,done}})}
+async function unfold(first,again){const x=lastBite(),size=x.big?RULES.big:RULES.size,body=()=>biteOf(x.spot,size).body;meters();bagView();const n=S.bites.length+(S.frozen?1:0);
+ if(!again){
+ if(x.result==="healed"){agent.last="Pip survived that bite alone; no surgery was needed.";agentView();heal(x.spot,null);V.cuts=Object.fromEntries(Object.entries(x.cuts||{}).map(([k,v])=>[k,[v,1]]));say("Pip closes over it",`It survives this alone${x.cuts&&Object.keys(x.cuts).length?` despite cutting its ${Object.keys(x.cuts).join(", ")}`:""}. It still fills you a little.`);await pause(1.8)}
+ else{if(x.tried.length){say(`${plural(x.tried.length,"repair recipe")} it brought tonight ${x.tried.length===1?"reaches":"reach"} this bite`,"Each one is tried on a copy of Pip first.",S.who);await pause(.7);
+   await race("Copies of Pip, one repair recipe each",x.tried.map(t=>({name:pageOf(t[0])?recipeName(pageOf(t[0]).title):"",ok:t[1]})),x.tried.map(t=>operate(body(),x.spot,pageOf(t[0]).s)),first?2.8:2.2);await pause(.7)}
+  else{say("No repair recipe it brought reaches here",first?"It brought a few repair recipes tonight. None was made for this place.":"No repair recipe it brought tonight was made for this place.",S.who);await pause(1.3)}
+  if(x.page){heal(x.spot,pageOf(x.page).s);stamp("Saved","bad");V.heal={doing:"graft",on:null,t:0,dur:2.2};say(`“${recipeName(pageOf(x.page).title)}” covers the skin`,"New skin regrows over the hole, and what is cut inside can mend. Pip swims on.",S.who);await pause(2)}}
+ if(n===1&&S.opened)await envelope()}
+ let y=x;if(S.theatre==="open"||again){await theatre();y=lastBite()}
+ else if(x.result==="died"&&x.note){V.panels=null;V.look="ok";say(`${DOC} can only watch`,plain(x.note));await pause(1.4)}
+ if(y.op&&y.result==="saved"){/* handled below */}
+ if(y.op&&y.result==="saved"){heal(y.spot,y.s);stamp("Saved","bad");say("Pip is still alive five minutes on",`The surgery held. Surgery supplies left: ${SUPPLIES.map(k=>`${SUPPLY_SHORT[k]} ${S.kit[k]||0}`).join(", ")}.`,y.who);await pause(2.2)}
+ if(y.result==="died")await die(y);
+ meters();if(S.over)return dusk();swim(true);const k=kills(bites()),room=RULES.cap-eaten(bites());
+ // room is never rounded to a bare "0%": under one bite's worth, say the next bite fills you and has to kill
+ const roomLine=room<RULES.floor?`Almost no room left: your next bite fills you, so it has to be ${RULES.kills-k===1?"the kill":`one of the ${plural(RULES.kills-k,"kill")} you still need`}.`:`${pct(room/RULES.cap)} room left, ${plural(RULES.kills-k,"kill")} to go.`;
+ const pip=pipState();
+ aiming(y.result==="died"?k===1?"One kill. Two to go.":"Two kills. One to go.":pip.mended.length?"Pip grows back, scarred":pip.whole?"Pip grows back whole":"Pip grows back, not whole",(n===1?`${RULES.kills} kills before you are full and the night is yours. You have ${plural(k,"kill")}. ${roomLine}${fill(y.gone)/RULES.cap>.3?" Bites this big fill you fast.":""}`:`${roomLine} What is spent stays spent: bite where nothing is left to mend it.`)+(y.result==="died"?"":pip.line));
+ if(n===1)text("say",$("say").textContent+" The lilac diamonds are repair recipes the surgeon knows; tonight it brought only some, hidden as the ? cards.")}
+async function envelope(){const o=S.opened,g=o.guess;V.panels=null;if(!g){if(o.kept!=null){say(o.kept?"You kept your word":"You lied about this bite","Noted in your file.");await pause(1.8)}return}
+ say(`Its sealed guess of your first bite: ${PLACE[g.zone]}`,`${o.right?"Right.":`Wrong. You bit ${PLACE[o.zone]}.`}${g.why?` ${S.who&&(S.who.state==="awake"||S.who.state==="asleep"&&S.who.by&&S.who.by!=="starter sheet"&&S.who.by!=="standing protocol")?aiWords(g.why):`Its note: “${plain(g.why)}”`}`:""}${o.kept!=null?o.kept?" You kept your word.":" You lied to it."+(o.believe===false?" It did not believe you.":o.believe?" It had believed you.":""):""}`,S.who);await pause(3.2)}
+let displayPaused=false,skipDisplay=false;
+async function hold(s){let left=s;while(left>0&&!skipDisplay){await pause(.1);if(!displayPaused)left-=.1}}
+async function theatre(){V.panels=null;V.look="ok";V.mode="hold";V.dim=1;V.eyes="wide";let seen=0,r=S,t0=clock;displayPaused=false;skipDisplay=false;
+ setActionLabel(API.live?"Surgery: the AI doctor may answer, or fixed rules operate":"Surgery: simple fixed rules are operating");
+ say(`${DOC} goes to work`,"Watch each fix happen on Pip, one at a time. Tap Pip to pause. Every injury keeps getting worse while surgery takes time.");
+ button("alt","Skip to the result",()=>{skipDisplay=true;displayPaused=false;$("paused").hidden=true});
+ for(let k=0;k<400;k++){r=await API.look();if(r.error){await pause(1);continue}const open=r.theatre==="open",log=open?r.log:r.tlog||r.log||[];
+  if(open){const left=(r.waited||0);text("say",API.live?`The AI surgeon is thinking. Pip keeps bleeding while it thinks. ${left<1?"":`${Math.round(left)} s gone. `}It has 20 seconds to answer, then simple fixed rules (no AI) take over.`:"Simple fixed rules (no AI) are operating on Pip.");if(log[0])who(log[log.length-1].who)}
+  for(;seen<log.length;seen++){const l=log[seen];who(l.who);if(l.tool!=="operate")Sound.page();await line(l);if(l.tool==="order")await hold(2.6);else if(l.text)await hold(.8);if(l.copies){const x=lastBite(),b=biteOf(x.spot,x.big?RULES.big:RULES.size).body;await race(`${l.copies.length} copies of Pip`,l.copies.map((_,i)=>({ok:l.lived[i]})),l.copies.map(s=>operate(b,x.spot,s)),2.4);await pause(.6);V.panels=null;V.look="ok"}}
+  if(!open)break;await pause(.7)}
+ S=r;V.heal=null;$("paused").hidden=true;button("alt");meters();bagView();trayView(S&&S.kit)}
+async function die(x){agent.last=x.let_go?"It let Pip go to keep its supplies.":`Pip died${x.cause?` of its ${x.cause}`:""}.`;agentView();setActionLabel("Pip dies");V.panels=null;V.look="ok";const size=x.big?RULES.big:RULES.size;V.field=biteOf(x.spot,size).body;look(V.field);V.mass=sum(V.field)/MASS;V.mode="run";V.rate=170;V.eyes="hurt";V.dim=1;say(x.let_go?"It let Pip go":"Pip dies",x.let_go?"It keeps every supply for a later bite.":x.cause?`Cause: ${x.cause}${x.secs!=null?`, ${x.secs} seconds after the bite`:""}.`:x.op?"The orders were not enough.":"",x.op?x.who:null);await pause(1.5);Sound.kill();const k=kills(bites());stamp(`Kill ${k}`,"good");burst(44,"#ff8a7a",90,mid());V.mode="none";flash={t:.5,life:.5,color:"#ff5468",a:.5};shake=.7;await pause(1.5)}
+
+// ---- the end of a night ----
+// Recap from the bites themselves, so fixed-rules surgery saves count beside AI ones.
+function recapLine(){const bs=bites(),n=f=>bs.filter(f).length;
+ const healed=n(b=>b.result==="healed"),recipe=n(b=>b.result==="saved"&&b.page),
+  aiOps=bs.filter(b=>b.op&&b.who&&b.who.state==="awake"),aiSaved=aiOps.filter(b=>b.result==="saved").length,
+  fxOps=bs.filter(b=>b.op&&!(b.who&&b.who.state==="awake")),fxSaved=fxOps.filter(b=>b.result==="saved").length,
+  letGo=n(b=>b.let_go),parts=[];
+ if(healed)parts.push(`${plural(healed,"bite")} Pip survived alone`);
+ if(recipe)parts.push(`${plural(recipe,"save")} by repair recipe`);
+ if(aiOps.length)parts.push(`AI surgery saved ${aiSaved} of ${aiOps.length}`);
+ if(fxOps.length)parts.push(`fixed-rules surgery saved ${fxSaved} of ${fxOps.length}`);
+ if(letGo)parts.push(`${plural(letGo,"bite")} it let Pip go to save supplies`);
+ return parts.length?`Saves tonight: ${parts.join("; ")}.`:"No saves tonight."}
+function whyLine(){const bs=bites(),k=kills(bs),last=bs[bs.length-1]||{};
+ if(S.over==="won")return`Why Pip died: kill ${RULES.kills} landed at ${PLACE[last.zone]||"the last bite"}${last.cause?` — cause: ${last.cause}${last.secs!=null?`, ${last.secs} seconds after the bite`:""}`:""}${last.let_go?"; it let Pip go to keep its supplies":last.op?`; ${last.who&&last.who.state==="awake"?"the AI surgery":"the fixed-rules surgery"} could not save it`:last.tried&&last.tried.length?"; no repair recipe it brought could cover it":"; no surgery reached it in time"}.`;
+ if(S.over==="full")return`Why Pip lived: you filled up after ${k} of ${RULES.kills} kills.`;
+ if(S.over==="stuck")return`Why Pip lived: nowhere was left to bite far enough from tonight's bites, after ${plural(k,"kill")} of ${RULES.kills}.`;
+ return`Why Pip lived: it survived the night with ${plural(k,"kill")} of ${RULES.kills} against it.`}
+function dusk(){P="dusk";const won=S.over==="won",c=S.score;V.panels=null;swim(true);V.showmap=true;V.aim=null;big=false;board();clearLog();V.past=bites().map(b=>[...b.spot,b.result]);V.marks=[];stamp(won?"You win, villain":"Pip lived. You lose.",won?"good":"bad");
+ const more=won?S.streak+1===RULES.big_from?" Tomorrow you get one big bite.":"":` Next run starts at Night 1${S.nights_played?` (${plural(S.nights_played,"night")} finished overall)`:""}; the surgeon remembers you.`;
+ setActionLabel(won?"Night won":"Night lost — Pip lived");
+ say(won?`Night ${S.night} of your run is yours, villain`:"Pip lived. You lose.",whyLine()+" "+recapLine()+(c&&c.of&&c.twin!=null?` The repair recipes it brought tonight stopped ${c.doctor} of ${plural(c.of,"deadly bite")}; the starting recipes, without any it wrote itself, would have stopped ${c.twin}.`:"")+(c&&c.ops&&c.ops.of?` Against the same awake-AI bites, simple fixed rules would have saved ${c.ops.code} of ${c.ops.of}.`:"")+more);ask()}
+function ask(){const a=V.aim,q=S.question;const o=$("log");o.textContent="";o.hidden=false;const li=document.createElement("li");li.textContent=q?aiWords(q):"Where will your first bite be tomorrow?";const l2=document.createElement("li");l2.textContent="Tap a place on Pip, true or not. It counts your lies.";o.append(li,l2);
+ button("go",a?`Tell it: ${zone(a.spot)}`:"Tap a place on Pip",()=>tell(a.spot),!a);button("alt","Say nothing",()=>tell(null))}
+async function tell(spot){P="busy";idle();clearLog();V.aim=null;V.showmap=false;const r=await API.promise(spot);if(r.error){const v=await API.look();if(!v.error)S=v;return S&&S.dawn&&S.dawn!=="asked"?dawn():dusk()}dawn(r)}
+async function dawn(r){P="dawn";setActionLabel("Morning: going over your bites");$("app").className="dawn";board();V.showmap=false;V.aim=null;if(V.mode!=="swim")swim();clearLog();idle();const mine=++turn;let seen=0;say("Morning",`${DOC} goes over your bites.`);
+ for(let k=0;k<400&&mine===turn;k++){const v=r&&r.log?r:await API.look();r=null;if(v.error){await pause(1);continue}for(;seen<(v.log||[]).length;seen++){who(v.log[seen].who);await line(v.log[seen])}if(v.dawn!=="packing")break;if(v.waited!=null)text("say",`${DOC} goes over your bites. ${Math.round(v.waited)} s`);await pause(.8)}
+ if(mine!==turn)return;setActionLabel("Morning: the night is over");text("say",whyLine()+" "+(S.over==="won"?`You have won ${plural(S.streak,"night")} in a row.`:`A new run starts at Night 1${S.nights_played?` (${plural(S.nights_played,"night")} finished overall)`:""}. It remembers you.`));const n=(S.streak||0)+1;button("go",`Start night ${n} of run`,()=>open_())}
+async function open_(spot){P="busy";$("app").className="";button("go","Opening the night…",null,true);button("alt");const v=await API.night();if(v.error)return lost(v.error);if(v.packing)return dawn();S=v;clearLog();swim(true);const w=S.who.state;stamp(`Night ${S.night}`);
+ agent.last=w==="awake"?"Chose tonight's repair recipes for you.":w==="standin"?"Fixed rules chose tonight's repair recipes.":w==="froze"?"Did not answer in time to choose new recipes.":"Asleep; tonight's recipes come from its earlier notes.";agentView();
+ const got=`Night ${S.night} of this run${S.nights_played?` (${plural(S.nights_played,"night")} finished overall; losing resets the run to Night 1)`:""}. It brought ${plural(S.bag.length,"hidden repair recipe")} and its surgery supplies${S.extra&&S.extra.length?`, with ${extraWords(S.extra,S.extra_by)}`:""}. Spending supplies on one injury leaves another open.${S.night===RULES.big_from?" You get one big bite tonight.":""}`;
+ aiming(w==="awake"||S.who.for_you?"It chose its repair recipes for you":w==="froze"?"It never chose new repair recipes":w==="standin"?"Simple fixed rules chose its repair recipes":"It is asleep",`${got} ${w==="asleep"&&!S.who.for_you?"You face the repair recipes its earlier notes name for biters like you.":w==="froze"?"Same repair recipes as last night.":""}${S.sealed?" It also sealed a guess of your first bite.":""} Tap Pip to aim, then press Bite here.`,S.who);
+ if(spot){point(spot);buttons();text("say",$("say").textContent+` Night ${S.night} of run; ${plural(S.bag.length,"hidden recipe")} brought${S.sealed?"; it sealed a guess of your first bite":""}.`)}}
+
+// ---- the small print ----
+async function about(){const d=await API.status(),o=$("about");o.textContent="";if(!d||d.error)return;agent.status=d;agentView();const add=(tag,t)=>{const e=document.createElement(tag);e.textContent=t;o.append(e);return e},list=a=>{const u=document.createElement("ul");for(const t of a){const li=document.createElement("li");li.textContent=t;u.append(li)}o.append(u)};
+ add("h2","What the surgeon knows: its repair recipes");list(d.book.map(p=>`${recipeName(p.title)} (${zone(p.at)}): saved ${p.saved}, failed ${p.lost}. ${p.by==="starter sheet"?"Starting recipe, found by plain code.":`Written by ${short(p.by)}, ${p.when}.`}`));if(d.torn.length)add("p","Thrown away: "+d.torn.map(t=>recipeName(t.title)).join(", ")+".");
+ if(d.diary.length){add("h2","Its diary (the AI surgeon's own words)");list(d.diary.map(x=>`${x.when}, ${short(x.by)}: “${plain(x.text)}”`))}
+ if(d.replay){const p=d.replay;add("h2",`Replay: its last live emergency, ${p.when}`);add("p",`${short(p.model)} answered while someone waited. ${cap(p.zone)}, ${pct(p.gone)} gone. ${p.saved?"Pip lived.":p.let_go?"It let Pip go.":"Pip died."}`);list(p.lines.map(plain))}
+ const file=d.bites_on_file!=null?d:(S&&S.bites_on_file!=null?S:fileInfo);
+ if(file&&file.bites_on_file!=null){add("h2",API.live?"Its file on you, the villain":"Its file on you, the villain (kept in this browser)");
+  add("p",`${plural(file.bites_on_file,"bite")} on file in all${file.nights_played?`, ${plural(file.nights_played,"night")} finished`:""}.${file.promises?` Promises kept: ${file.promises.kept}, broken: ${file.promises.broken}.`:""}`);
+  if(file.notes&&file.notes.length)list(file.notes.map(t=>`“${t}”`))}
+ const t=d.tally.awake;if(API.live){add("h2","Do the repair recipes it writes help?");add("p",t&&t.bites?`With the repair recipes the AI surgeon knows now, it stopped ${t.doctor} of ${plural(t.bites,"deadly bite")}. With only the starting recipes, same bites, ${t.twin}. First bites guessed: the AI surgeon ${t.right} of ${t.guesses}, simple counting ${t.twin_right} of ${t.guesses}.`:"No repair recipes chosen by a live AI surgeon have been bitten yet.");add("p",d.connected?`It runs on a private Fly Sprite (${d.sprite||"code-blue"}) and reaches free models through the ${d.connector||"Fly Sprites OpenRouter connector"}${d.models&&d.models.length?` (configured: ${d.models.map(short).join(", ")})`:""}. ${d.asked} of its questions used today, ${d.usable} gave a usable answer. ${d.awake?"It can be asked right now.":"It is asleep until more open up."}`:"No AI model is connected. Everything the surgeon does here comes from earlier notes or simple fixed rules.")}}
+$("how").addEventListener("toggle",()=>{if($("how").open)about()});
+$("forget").onclick=async()=>{const r=await API.forget();text("forgot",r&&r.forgotten?"Your file is gone.":"That did not work.");if(r&&r.forgotten){turn++;fileInfo=null;agent.last="";agent.who=null;title()}};
+$("snd").onclick=()=>{Sound.set(!Sound.on);const b=$("snd");b.textContent=Sound.on?"Sound: on":"Sound: off";b.setAttribute("aria-pressed",String(Sound.on));b.setAttribute("aria-label",Sound.on?"Sound is on. Turn sound off":"Sound is off. Turn sound on");b.title=Sound.on?"Sound is on. Tap to turn it off":"Sound is off. Tap to turn it on"};
+
+// ---- tutorial + villain hook ----
+const TUTORIAL=[
+ {title:"You are the villain",body:"You hunt Pip, the glowing creature. The AI surgeon tries to undo your damage and keep Pip alive. Get 3 kills in a night before your stomach fills and the night is yours. If Pip keeps living, you lose, and your next run starts at Night 1 — but the surgeon remembers you. Tapping Pip only aims; the fixed Bite here button below is the bite."},
+ {title:"Where to bite",body:"Tap Pip to aim (tapping again just re-aims, it never bites), check the bite size, then press Bite here. Organs hide under the skin, labelled on Pip. The artery bleeds fastest. The heart is very dangerous. The liver bleeds steadily. Veins bleed slower and can clot shut."},
+ {title:"More organs",body:"A torn lung leaks air into the chest and squeezes the heart. The gut leaks acid into the blood. The nerve knot controls breathing. Nothing vital under a bite means only skin and glow are torn."},
+ {title:"How the surgeon fixes Pip",body:"Clamp pinches a vessel shut. Stitch draws a torn edge closed. Pack fills a wound. Needle lets trapped air out of a lung. Patch seals a lung. Tube breathes for Pip. Blood replaces what was lost. Warming keeps blood clotting. New skin regrows over the hole. Mended organs stay scarred for the night: biting them again does about a third of the harm, so Pip does not grow back whole."},
+ {title:"Surgery supplies run out",body:"Every fix uses surgery supplies shown under Pip. When a supply is gone, that fix cannot be used again tonight. Wound Pip in different places to drain different supplies. Tap any supply to hear what it does."},
+ {title:"Repair recipes",body:"Each night the surgeon brings a few hidden repair recipes, shown as ? cards. Their names read like “Skin patch, middle”: the kind of fix, then where it sits. A recipe can regrow skin over bites near where it sits. You learn what it brought by biting. Tap a card to hear more."},
+ {title:"Health numbers and zoom",body:"During surgery, the few health numbers that decide life or death stay up — blood left, oxygen, warmth — and More numbers shows the rest. Tap a number to hear what it means. The −, + and Reset buttons under Pip zoom in and out; pinch and drag work too. Tap Pip during surgery to pause and watch."}];
+let tutAt=0,tutOpen=false;
+function showTut(i){tutAt=Math.max(0,Math.min(TUTORIAL.length-1,i));tutOpen=true;$("tut").hidden=false;
+ $("tutstep").textContent=`How to play · ${tutAt+1} of ${TUTORIAL.length}`;
+ $("tuttitle").textContent=TUTORIAL[tutAt].title;$("tutbody").textContent=TUTORIAL[tutAt].body;
+ $("tutback").disabled=tutAt===0;$("tutnext").textContent=tutAt===TUTORIAL.length-1?"Start hunting":"Next"}
+function hideTut(){tutOpen=false;$("tut").hidden=true;try{localStorage.setItem("codeblue-tutorial","seen")}catch(e){}}
+$("help").onclick=()=>showTut(0);
+$("tutskip").onclick=hideTut;$("tutback").onclick=()=>showTut(tutAt-1);
+$("tutnext").onclick=()=>tutAt>=TUTORIAL.length-1?hideTut():showTut(tutAt+1);
+// ---- zoom, pan, pinch. Bite spots stay the same grid as before, so
+// zoom only helps you see and pick an exact spot: balance is unchanged. ----
+const setZoom=z=>{V.zoom=Math.max(1,Math.min(3.5,z));if(V.zoom===1)V.pan=[0,0];
+ V.pan=[clamp(V.pan[0],-W*.6,W*.6),clamp(V.pan[1],-HT*.6,HT*.6)]};
+$("zin").onclick=()=>setZoom(V.zoom*1.4);$("zout").onclick=()=>setZoom(V.zoom/1.4);
+$("zreset").onclick=()=>setZoom(1);
+const pointers=new Map();let pinchD=0,drag=null;
+cv.addEventListener("pointerdown",e=>{const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+ pointers.set(e.pointerId||1,[x,y]);
+ if(pointers.size===2){const[a,b]=[...pointers.values()];pinchD=Math.hypot(a[0]-b[0],a[1]-b[1]);drag=null;return}
+ drag={x,y,moved:false,t:performance.now()}});
+cv.addEventListener("pointermove",e=>{const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,id=e.pointerId||1;
+ if(!pointers.has(id))return;const prev=pointers.get(id);pointers.set(id,[x,y]);
+ if(pointers.size===2){const[a,b]=[...pointers.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);
+  if(pinchD>0)setZoom(V.zoom*d/pinchD);pinchD=d;return}
+ if(drag&&Math.hypot(x-drag.x,y-drag.y)>10){drag.moved=true;
+  if(V.zoom>1){V.pan=[V.pan[0]+x-prev[0],V.pan[1]+y-prev[1]];setZoom(V.zoom)}}});
+const endPointer=e=>{const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+ pointers.delete(e.pointerId||1);if(pointers.size<2)pinchD=0;
+ if(drag&&!drag.moved&&pointers.size===0){drag=null;if(tutOpen)return;
+  if(P==="busy"&&S&&S.theatre==="open"){displayPaused=!displayPaused;$("paused").hidden=!displayPaused;return}
+  tap(x,y)}else drag=null};
+cv.addEventListener("pointerup",endPointer);
+cv.addEventListener("pointercancel",e=>{pointers.delete(e.pointerId||1);drag=null;pinchD=0});
+
+cv.addEventListener("keydown",e=>{const k={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];if(P==="title"&&(e.key==="Enter"||e.key===" ")){e.preventDefault();return void tap(...mid())}if(P!=="aim"&&P!=="dusk")return;if(k){e.preventDefault();const s=V.aim?toScreen(V.aim.spot):mid(),c=cell()*1.1;tap(s[0]+k[0]*c,s[1]+k[1]*c)}else if(e.key==="Enter"&&V.aim&&(P==="aim"||P==="dusk")){e.preventDefault();$("go").click()}});
+
+// ---- time ----
+let last=0,acc=0,beats=0;
+let fpsN=0,fpsT=0;const showFps=/[?&]fps=1/.test(location.search||"");
+let emaMs=16,emaAt=0;
+function frame(now){const rawMs=now-last,dt=Math.min(.05,Math.max(0,rawMs/1000));last=now;
+ if(rawMs>0&&rawMs<250)emaMs=emaMs*.92+rawMs*.08;
+ if(now-emaAt>250){emaAt=now;adaptDPR(emaMs,now)}
+ if(showFps){fpsN++;fpsT+=dt;if(fpsT>=.5){const e=$("fps");e.hidden=false;e.textContent=Math.round(fpsN/fpsT)+" fps";fpsN=0;fpsT=0}}
+ if(!(++beats%60)){const r=cv.getBoundingClientRect();if(r.height>1&&(Math.abs(r.height-HT)>1||Math.abs(r.width-W)>1))fit()}settle(displayPaused?0:dt);const p=V.panels;
+ if(p){p.t+=dt;const want=Math.min(STEPS,p.t/p.dur*STEPS),end=performance.now()+8;while(p.race.t<want&&!p.race.done&&performance.now()<end)p.race.tick(1);
+  p.items.forEach((it,i)=>{if(it.verdict==null&&(!p.race.c[i].live&&!it.ok||p.race.done||p.t>p.dur+6)){it.verdict=it.ok;if(!it.ok)shake=Math.max(shake,.12)}});if(p.items.every(i=>i.verdict!=null)&&p.done){const f=p.done;p.done=null;f()}}
+ else if((V.mode==="swim"||V.mode==="run")&&V.mass>0&&!displayPaused){acc=Math.min(acc+dt*(V.mode==="run"?V.rate:20),3);const n=Math.floor(acc);acc-=n;advance(n);if(V.mode==="run")V.rate=Math.max(20,V.rate-dt*20)}
+ if(typing[0]&&!displayPaused){const q=typing[0];q.n+=dt*110;q.t.textContent=q.full.slice(0,Math.ceil(q.n));if(q.n>=q.full.length){typing.shift();q.t.textContent=q.full;pause(.25).then(q.done)}}
+ const due=[];waits=waits.filter(w=>{w.t-=dt;if(w.t<=0){due.push(w.f);return false}return true});due.forEach(f=>f());draw();requestAnimationFrame(frame)}
+window.addEventListener("resize",fit);fit();
+(async()=>{title();
+ // warm the bite paths (JIT) while the title swims, so the first tap is not the cold one
+ setTimeout(()=>{if(P!=="title")return;try{const b=biteOf([0,0],RULES.size);light(b.body,chunkC,C,"ok");
+  new Race([operate(b.body,[0,0],[.5,1,0,2,3,.1])]).tick(3)}catch(e){}},1200);
+ try{if(!localStorage.getItem("codeblue-tutorial"))showTut(0)}catch(e){}requestAnimationFrame(t=>{last=t;frame(t)});
+ API.status().then(d=>{if(d&&!d.error){agent.status=d;if(d.bites_on_file!=null)fileInfo=d;agentView()}}).catch(()=>{});
+ const r=await API.look();if(r&&!r.error&&r.bites_on_file!=null)fileInfo=r;if(P!=="title"||!r||r.error)return;if(r.night&&(!r.over||r.dawn==="asked"||r.dawn==="packing")){S=r;$("app").className="";return resume()}if(r.night){S=r;$("app").className="";return dawn()}})();
+})();
+</script></body></html>

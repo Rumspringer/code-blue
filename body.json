@@ -1,0 +1,259 @@
+{
+ "organs": {
+  "nerve knot": {
+   "at": [
+    6.3,
+    0
+   ],
+   "r": [
+    1.6,
+    1.6
+   ]
+  },
+  "left lung": {
+   "at": [
+    4.0,
+    3.9
+   ],
+   "r": [
+    2.0,
+    1.6
+   ]
+  },
+  "right lung": {
+   "at": [
+    4.0,
+    -3.9
+   ],
+   "r": [
+    2.0,
+    1.6
+   ]
+  },
+  "heart": {
+   "at": [
+    2.6,
+    0.6
+   ],
+   "r": [
+    1.2,
+    1.2
+   ]
+  },
+  "liver": {
+   "at": [
+    -1.4,
+    -2.6
+   ],
+   "r": [
+    2.0,
+    1.7
+   ]
+  },
+  "gut": {
+   "at": [
+    -7.0,
+    0
+   ],
+   "r": [
+    1.7,
+    3.2
+   ]
+  },
+  "artery": {
+   "taper": 0.45,
+   "path": [
+    [
+     2.6,
+     0.6
+    ],
+    [
+     0,
+     0.4
+    ],
+    [
+     -3,
+     0.2
+    ],
+    [
+     -6.5,
+     0
+    ]
+   ]
+  },
+  "left vein": {
+   "path": [
+    [
+     4.5,
+     4.8
+    ],
+    [
+     1.5,
+     6.0
+    ],
+    [
+     -3,
+     6.2
+    ],
+    [
+     -6.5,
+     5.0
+    ]
+   ]
+  },
+  "right vein": {
+   "path": [
+    [
+     4.5,
+     -4.8
+    ],
+    [
+     1.5,
+     -6.0
+    ],
+    [
+     -3,
+     -6.2
+    ],
+    [
+     -6.5,
+     -5.0
+    ]
+   ]
+  }
+ },
+ "bleeds": {
+  "artery": 0.00563,
+  "heart": 0.00405,
+  "liver": 0.00383,
+  "left vein": 0.00162,
+  "right vein": 0.00162,
+  "left lung": 0.00054,
+  "right lung": 0.00054,
+  "gut": 0.00027
+ },
+ "clots": {
+  "left vein": 0.006,
+  "right vein": 0.006,
+  "liver": 0.0015
+ },
+ "acts": {
+  "examine": {
+   "s": 8
+  },
+  "clamp": {
+   "s": 8,
+   "uses": "clamp",
+   "left": {
+    "artery": 0.02,
+    "left vein": 0.02,
+    "right vein": 0.02,
+    "gut": 0.3
+   }
+  },
+  "stitch": {
+   "s": 28,
+   "uses": "thread",
+   "left": {
+    "artery": 0,
+    "heart": 0.05,
+    "left vein": 0,
+    "right vein": 0,
+    "gut": 0,
+    "liver": 0.25
+   }
+  },
+  "pack": {
+   "s": 14,
+   "uses": "pack",
+   "left": {
+    "liver": 0.12,
+    "heart": 0.5
+   }
+  },
+  "needle": {
+   "s": 5,
+   "uses": "needle",
+   "left": {
+    "left lung": 0.3,
+    "right lung": 0.3
+   }
+  },
+  "patch": {
+   "s": 18,
+   "uses": "patch",
+   "left": {
+    "left lung": 0,
+    "right lung": 0
+   }
+  },
+  "tube": {
+   "s": 14,
+   "uses": "tube",
+   "left": {
+    "nerve knot": 0.1
+   }
+  },
+  "blood": {
+   "s": 12,
+   "uses": "blood"
+  },
+  "warm": {
+   "s": 15
+  },
+  "graft": {
+   "s": 30,
+   "uses": "graft"
+  },
+  "close": {
+   "s": 10
+  }
+ },
+ "trays": [
+  {
+   "clamp": 4,
+   "thread": 2,
+   "pack": 2,
+   "needle": 1,
+   "patch": 2,
+   "tube": 1,
+   "blood": 2,
+   "graft": 3
+  },
+  {
+   "clamp": 4,
+   "thread": 3,
+   "pack": 2,
+   "needle": 1,
+   "patch": 2,
+   "tube": 1,
+   "blood": 2,
+   "graft": 3
+  },
+  {
+   "clamp": 4,
+   "thread": 3,
+   "pack": 2,
+   "needle": 2,
+   "patch": 2,
+   "tube": 1,
+   "blood": 2,
+   "graft": 3
+  },
+  {
+   "clamp": 4,
+   "thread": 3,
+   "pack": 2,
+   "needle": 2,
+   "patch": 2,
+   "tube": 2,
+   "blood": 2,
+   "graft": 4
+  }
+ ],
+ "extras": 2,
+ "mended": 0.35,
+ "watch": 300,
+ "skin": 150,
+ "carry": 0.65
+}

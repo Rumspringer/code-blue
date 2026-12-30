@@ -1,0 +1,64 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#03111c"><link rel="icon" href="data:,"><title>Code Blue</title>
+<style>
+*{box-sizing:border-box}html{scroll-padding-bottom:88px}html,body{margin:0;background:#03111c;color:#e6f7f8;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}[hidden]{display:none!important}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}button:focus-visible,#stage:focus-visible{outline:3px solid #fff;outline-offset:-3px}
+#app{max-width:480px;min-height:100vh;min-height:100dvh;margin:0 auto;display:flex;flex-direction:column;padding-bottom:84px}
+#top{display:flex;align-items:center;gap:10px;padding:4px 12px;min-height:44px;font-size:14px;color:#a9c9cf}#top b{color:#fff;font-size:17px}#help{margin-left:auto;background:none;border:1px solid #28505e;border-radius:999px;padding:4px 12px;font-size:13px;min-height:32px;color:inherit}#snd{background:none;border:1px solid #28505e;border-radius:999px;padding:4px 12px;font-size:13px;min-height:32px}
+#stagebox{position:relative;flex:1 1 300px;min-height:280px;max-height:480px;overflow:hidden}#stage{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+/* the stamp lives in the band at the very top of the stage, above the nerve label (pulled down in stage.js LABELS):
+   at 390x844 it is ~31px tall from y=0 and the nerve pill starts ~42px down, so even mid-slam (scale ~1.45) it stays clear */
+#stamp{position:absolute;left:0;right:0;top:0;margin:0;text-align:center;font-size:clamp(24px,7.5vw,34px);font-weight:900;line-height:1.05;opacity:0;pointer-events:none;text-shadow:0 2px 18px #000,0 0 3px #000;padding:0 12px}
+#stamp.on{opacity:1;animation:slam .3s cubic-bezier(.2,1.6,.4,1)}#stamp.good{color:#ffb0a4}#stamp.bad{color:#8dffd6}@keyframes slam{0%{transform:scale(1.9);opacity:0}100%{transform:none;opacity:1}}
+#meters{display:grid;grid-template-columns:1fr auto;align-items:center;gap:3px 12px;padding:5px 12px 2px;font-size:13px;color:#a9c9cf}.mlab{color:#e6f7f8;font-weight:700;white-space:nowrap}#killwrap{grid-area:1/1;display:flex;align-items:center;gap:8px}#kills{display:flex;gap:5px;list-style:none;margin:0;padding:0}#kills li{width:20px;height:20px;border-radius:50%;border:2px solid #7b3b45;position:relative}#kills .hit{background:#ff6b78;border-color:#ff6b78}#kills .hit::before,#kills .hit::after{content:"";position:absolute;left:3px;top:7px;width:10px;height:2px;background:#2a060c;transform:rotate(45deg)}#kills .hit::after{transform:rotate(-45deg)}
+#belly{grid-area:2/1/2/3;display:flex;align-items:center;gap:8px}#gut{flex:1;height:14px;border-radius:7px;background:#0e2b39;overflow:hidden;display:flex}#full{background:#f0a35c;height:100%;transition:width .5s}#plan{background:repeating-linear-gradient(45deg,#f0a35c 0 4px,#8b5a2d 4px 8px);height:100%}#fullpct{white-space:nowrap;color:#ffc9a0}
+#op{grid-area:1/2;color:#ffc9a0;white-space:nowrap}#op.off{color:#7d9aa2}#bag{display:flex;gap:6px;padding:4px 12px;list-style:none;margin:0}#bag li{flex:1;min-width:0;min-height:44px;border-radius:9px;padding:5px 8px;font-size:13px;line-height:1.2;display:flex;flex-direction:column;justify-content:center}#bag .down{background:repeating-linear-gradient(135deg,#2a1a4d 0 7px,#35215f 7px 14px);border:1px solid #6a4bb0;color:#cdb8f5;text-align:center}#bag .down b{font-size:19px;line-height:1.1}#bag .down span{font-size:11.5px}#bag .up{background:#103a35;border:1px solid #4fbf9c;color:#dcfff3}#bag .up.no{background:#351620;border-color:#a34a58;color:#ffdadf}#bag b{font-weight:700;overflow-wrap:anywhere}
+/* tray and vitals keep their full height all night, so the stage does not jump when surgery starts or ends */
+#tray,#vitals{display:flex;flex-wrap:wrap;align-content:flex-start;gap:4px;padding:3px 12px 0;font-size:12px;color:#a9c9cf}#tray b,#vitals b{color:#e6f7f8;font-weight:700;align-self:center}#tray span,#vitals span,#vitals button{border:1px solid #28505e;border-radius:999px;padding:1px 7px;background:#0a2230;line-height:1.35}#vitals button{color:#8fd8ff;font-size:12px}#tray .spent{opacity:.45;text-decoration:line-through}#tray .extra,#vitals .cuts{flex:1 1 100%;border-radius:9px}#vitals .wait{border-style:dashed;color:#7d9aa2}#vitals .bad{border-color:#a34a58;color:#ffd5da;background:#351620}
+#card{padding:5px 14px 8px;min-height:96px}#chip{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:2px 10px;margin-bottom:4px;background:#1c3642;color:#bfe3ea}#chip.awake,#log .awake i{background:#0f5a46;color:#c9ffec}#chip.asleep,#log .asleep i{background:#2c3354;color:#cfd8ff}#chip.froze,#log .froze i{background:#5a1a26;color:#ffd5da}#chip.standin,#log .standin i{background:#4a3a14;color:#ffe9b0}
+h1{font-size:22px;line-height:1.2;margin:0;font-weight:800}#say{margin:4px 0 0;color:#cfe6ea}#log{list-style:none;margin:5px 0 0;padding:0;font-size:13px;line-height:1.3}#log li{margin:0 0 5px}#log i{font-style:normal;font-size:11px;font-weight:700;border-radius:999px;padding:1px 7px;margin-right:6px;white-space:nowrap}#log q{color:#fff}
+#acts{padding:8px 14px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:min(480px,100%);z-index:4;background:#03111c;border-top:1px solid #12303d;box-shadow:0 -8px 24px rgba(0,0,0,.45)}.dawn #stagebox{flex:0 0 190px;min-height:190px}#acts button{flex:1;min-height:54px;border-radius:14px;border:0;font-weight:700;font-size:17px;padding:6px 10px;line-height:1.15}#go{background:#ff8c7a;color:#2a060c}#go:disabled{background:#263840;color:#8fa6ad;cursor:default}#acts #alt{flex:0 1 38%;background:#12303d;color:#cfe6ea;border:1px solid #28505e}#acts #alt[aria-pressed=true]{background:#7a2433;color:#fff;border-color:#ff8c7a}
+.title #card{text-align:center;min-height:96px}.title h1{font-size:29px}.title #say{font-size:16.5px}
+#how{padding:0 14px 20px;font-size:14px;color:#a9c9cf}#how a{color:#8fd8ff;text-underline-offset:2px}#how a:visited{color:#c9b8ff}#how summary{cursor:pointer;min-height:36px;padding-top:6px}#how h2{font-size:15px;color:#e6f7f8;margin:12px 0 4px}#how p{margin:6px 0}#how ul{margin:4px 0;padding-left:18px}#forget{background:none;border:1px solid #28505e;border-radius:10px;min-height:44px;padding:4px 14px}#how pre{white-space:pre-wrap;font:13px/1.4 ui-monospace,monospace;background:#0a2230;border-radius:8px;padding:8px;overflow-wrap:anywhere}
+/* short screens: reserve room below the card text so the sticky buttons never cover it:
+   a shorter stage, and no blank placeholder height while vitals are not shown yet */
+@media (max-height:900px){#app:not(.dawn):not(.title) #stagebox{flex:0 0 212px;min-height:212px}.title #stagebox{flex:1 1 220px;min-height:186px}}
+#toolbar{display:flex;align-items:center;gap:10px;padding:3px 12px;min-height:46px}#zoom{display:flex;gap:6px;flex:none}#zoom button{min-width:42px;min-height:40px;border-radius:11px;border:1px solid #28505e;background:#0a2230;color:#e6f7f8;font-size:17px;font-weight:700;padding:2px 8px}#actionlabel{margin:0;flex:1;font-size:13px;font-weight:700;color:#cfe6ea;line-height:1.3}
+#agent{margin:2px 12px 4px;border:1px solid #28505e;border-radius:12px;background:#071c29;padding:6px 10px;font-size:12.5px;color:#a9c9cf;line-height:1.35}#agenthead{color:#e6f7f8}#agentbody{margin:5px 0 0;display:none}.title #agentbody{display:block}#agentlast{color:#cfe6ea}
+#tut{position:fixed;inset:0;background:rgba(2,10,16,.88);display:flex;align-items:center;justify-content:center;padding:16px;z-index:5}
+#tutbox{background:#0a2230;border:1px solid #28505e;border-radius:16px;max-width:420px;width:100%;max-height:92dvh;overflow:auto;padding:18px}
+#tutbox h2{margin:0 0 8px;font-size:20px}#tutbody{color:#cfe6ea;margin:0 0 14px;white-space:pre-line}
+#tutrow{display:flex;gap:8px}#tutrow button{flex:1;min-height:48px;border-radius:12px;border:1px solid #28505e;background:#12303d;color:#e6f7f8;font-weight:700}
+#tutnext{background:#ff8c7a;color:#2a060c;border:0}#tutstep{color:#7d9aa2;font-size:13px;margin:0 0 6px}
+#fps{position:absolute;right:10px;top:8px;background:rgba(2,12,20,.9);border:1px solid #28505e;border-radius:8px;padding:2px 8px;font-size:12px;color:#8dffd6}
+#paused{position:absolute;left:50%;transform:translateX(-50%);bottom:10px;background:rgba(2,12,20,.9);border:1px solid #7fd4ff;border-radius:999px;padding:4px 14px;font-size:13px;color:#eaffff;pointer-events:none}
+@media (prefers-reduced-motion:reduce){#stamp.on{animation:none}#full{transition:none}}
+</style></head><body>
+<main id="app" class="title">
+<header id="top"><b id="night">Code Blue</b><span id="best"></span><button id="help">Help</button><button id="snd" aria-pressed="true" aria-label="Sound is on. Turn sound off" title="Sound is on. Tap to turn it off">Sound: on</button></header>
+<div id="stagebox"><canvas id="stage" tabindex="0" role="application" aria-label="Pip, a glowing sea creature seen from above, nose up. Tap to choose where to bite. Arrow keys move the bite, Enter bites."></canvas><p id="stamp" role="status"></p><p id="paused" hidden>Paused — tap Pip to keep watching</p>
+<p id="fps" hidden></p></div>
+<div id="toolbar"><div id="zoom" aria-label="Zoom Pip"><button id="zout" aria-label="Zoom out">−</button><button id="zin" aria-label="Zoom in">+</button><button id="zreset" aria-label="Reset zoom">Reset</button></div><p id="actionlabel" role="status">Tap Pip to aim</p></div>
+<section id="meters" hidden><div id="killwrap"><span class="mlab">Your kills</span><ol id="kills" aria-label="Your kills"><li></li><li></li><li></li></ol></div><div id="belly"><span class="mlab">Your stomach</span><div id="gut" role="img" aria-label="How full you are"><div id="full"></div><div id="plan"></div></div><span id="fullpct"></span></div><span id="op"></span></section>
+<ul id="bag" hidden aria-label="Repair recipes the surgeon brought tonight"></ul>
+<section id="tray" hidden aria-label="Surgery supplies left tonight"></section>
+<section id="vitals" hidden aria-label="Pip health numbers"></section>
+<section id="card"><span id="chip" hidden></span><h1 id="head">Code Blue</h1><p id="say"></p><ol id="log" aria-live="polite" hidden></ol></section>
+<section id="agent" aria-label="About the AI surgeon agent"><b id="agenthead">Agent: checking…</b> <span id="agentlast"></span><p id="agentbody"></p></section>
+<footer id="acts"><button id="go" hidden></button><button id="alt" hidden></button></footer>
+<details id="how"><summary>What the surgeon knows, its score, what is real</summary><div id="about"></div><!--HOW--><p><button id="forget">Forget me</button> <span id="forgot"></span></p></details>
+<div id="tut" hidden role="dialog" aria-modal="true" aria-labelledby="tuttitle"><div id="tutbox">
+<p id="tutstep"></p><h2 id="tuttitle"></h2><p id="tutbody"></p>
+<div id="tutrow"><button id="tutskip">Skip</button><button id="tutback">Back</button><button id="tutnext">Next</button></div>
+</div></div>
+</main>
+<script>
+(()=>{"use strict";
+/*DATA*/
+/*SIM*/
+/*RULES*/
+/*BODY*/
+/*API*/
+/*STAGE*/
+/*GAME*/
+})();
+</script></body></html>
